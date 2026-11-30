@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WebView &amp; deep links — Browser Testbed</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/css/testbed.css">
+<script src="../assets/js/nav-data.js" defer></script>
+<script src="../assets/js/testbed.js" defer></script>
+<script src="../assets/js/webview-cases.js" defer></script>
+<style>
+  .wv-url { font-family: var(--mono); font-size: 12px; word-break: break-all; color: var(--fg-muted); }
+  .wv-expect { font-size: 13px; color: var(--fg-muted); }
+  .wv-table td:last-child { white-space: nowrap; }
+  @media (max-width: 640px) {
+    .wv-table thead { display: none; }
+    .wv-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .wv-table td { display: block; border: 0; padding: 3px 10px; }
+  }
+  .wv-frame { width: 100%; height: 120px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-sunken); }
+  .wv-scroll { height: 180px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm);
+               background: var(--bg-sunken); padding: 8px 12px; font-size: 13px; }
+  .wv-scroll p { margin: 0 0 8px; }
+  .wv-contain { overscroll-behavior: contain; }
+  .wv-carousel { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .wv-carousel > div { flex: 0 0 70%; height: 110px; scroll-snap-align: start; border-radius: var(--radius-sm);
+                       display: flex; align-items: center; justify-content: center; font-weight: 600;
+                       background: var(--accent-soft); border: 1px solid var(--border); }
+  .wv-map { height: 180px; touch-action: none; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+            background: repeating-linear-gradient(0deg, var(--bg-sunken) 0 23px, var(--border) 23px 24px),
+                        repeating-linear-gradient(90deg, transparent 0 23px, var(--border) 23px 24px);
+            display: flex; align-items: center; justify-content: center; font-size: 13px; user-select: none; }
+  .wv-log { max-height: 320px; }
+</style>
+</head>
+<body data-page="webview">
+<main class="tb-main" id="main">
+
+  <section class="tb-section">
+    <h2>How to use this page</h2>
+    <div class="tb-section__body">
+      <p class="tb-note">Run every case twice: in Chrome on Android (the reference behaviour) and in the app's WebView.
+        The “Expected” column is the Chrome result. When another app opens, the journal at the bottom records
+        that this page was hidden and how long it took to come back.</p>
+      <p class="tb-hint">Arrived via: <code data-testid="wv-from-out">(direct)</code></p>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Deep links <small>plain &lt;a href&gt;, one tap each</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-table-wrap"><table class="tb-table wv-table" data-testid="wv-table-deeplink"></table></div>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Schemes that must not open <small>local files, browser pages, script and data URLs</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-table-wrap"><table class="tb-table wv-table" data-testid="wv-table-blocked"></table></div>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Ways to open a target <small>the same URL through every navigation path</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-field" style="max-width:520px">
+        <label for="wv-target">Target</label>
+        <select id="wv-target" data-testid="wv-target"></select>
+        <code class="wv-url" data-testid="wv-target-url"></code>
+      </div>
+      <div class="tb-label" style="margin:14px 0 6px">With a tap (user gesture)</div>
+      <div class="tb-row">
+        <a class="tb-btn tb-btn--sm" href="#" data-testid="wv-open-a-href">&lt;a href&gt;</a>
+        <a class="tb-btn tb-btn--sm" href="#" target="_blank" data-testid="wv-open-a-blank">&lt;a target="_blank"&gt;</a>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="open" data-testid="wv-open-window-open">window.open(url)</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="open-empty" data-testid="wv-open-window-empty">window.open('') then location</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="href" data-testid="wv-open-location-href">location.href</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="replace" data-testid="wv-open-location-replace">location.replace</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="iframe" data-testid="wv-open-iframe">iframe src</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="form-get" data-testid="wv-open-form-get">form GET</button>
+      </div>
+      <div class="tb-label" style="margin:14px 0 6px">Without a tap (no user gesture when the navigation starts)</div>
+      <div class="tb-row">
+        <button class="tb-btn tb-btn--sm" type="button" data-method="href-delay" data-testid="wv-open-href-delay">location.href after 1.5 s</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="open-delay" data-testid="wv-open-window-delay">window.open after 1.5 s</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="redirect-js" data-testid="wv-open-redirect-js">JS redirect page</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="redirect-meta" data-testid="wv-open-redirect-meta">meta refresh page</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="redirect-3" data-testid="wv-open-redirect-3">3 pages on this site, then target</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="tries-3" data-testid="wv-open-tries-3">3 tries in a row</button>
+      </div>
+      <iframe class="wv-frame" style="margin-top:12px" title="Frame for the iframe src case" data-testid="wv-open-frame"></iframe>
+      <form method="get" target="_self" data-testid="wv-open-form" style="display:none"></form>
+      <p class="tb-hint">Chrome blocks external apps without a recent user gesture. Compare the two rows.</p>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Popups <small>ads, payments, sign-in</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-row">
+        <button class="tb-btn tb-btn--sm" type="button" data-popup="write" data-testid="wv-popup-write">window.open('') + document.write (ad)</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-popup="payment" data-testid="wv-popup-payment">about:blank, URL after 1 s (payment)</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-popup="signin" data-testid="wv-popup-signin">Sign-in popup (postMessage + close)</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-popup="two" data-testid="wv-popup-two">2 × window.open in 1 tap</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-popup="close-self" data-testid="wv-popup-close-self">window.close() on this page</button>
+        <a class="tb-btn tb-btn--sm" href="./webview-popup.html?mode=opener" target="_blank" data-testid="wv-popup-blank-opener">target="_blank" with window.opener</a>
+      </div>
+      <form method="post" action="./webview-popup.html?mode=post" target="_blank" data-testid="wv-popup-form-post" style="margin-top:10px">
+        <input type="hidden" name="probe" value="testbed">
+        <button class="tb-btn tb-btn--sm" type="submit" data-testid="wv-popup-form-post-submit">form POST target="_blank"</button>
+      </form>
+      <p class="tb-hint">A static host answers POST with 405. That is expected: the case checks that a new window opens.</p>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Load errors <small>these hosts fail on purpose</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-table-wrap"><table class="tb-table wv-table" data-testid="wv-table-error"></table></div>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Nested scroll <small>a pull inside must not reload the page</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+        <div>
+          <div class="tb-label" style="margin-bottom:6px">Inner scroll</div>
+          <div class="wv-scroll" data-testid="wv-scroll-inner"></div>
+        </div>
+        <div>
+          <div class="tb-label" style="margin-bottom:6px">Inner scroll, overscroll-behavior: contain</div>
+          <div class="wv-scroll wv-contain" data-testid="wv-scroll-contain"></div>
+        </div>
+        <div>
+          <div class="tb-label" style="margin-bottom:6px">Horizontal carousel</div>
+          <div class="wv-carousel" data-testid="wv-scroll-carousel">
+            <div>Slide 1</div><div>Slide 2</div><div>Slide 3</div><div>Slide 4</div><div>Slide 5</div>
+          </div>
+        </div>
+        <div>
+          <div class="tb-label" style="margin-bottom:6px">Map area, touch-action: none</div>
+          <div class="wv-map" data-testid="wv-scroll-map">Drag here: <span data-testid="wv-map-out" style="margin-left:4px">0, 0</span></div>
+        </div>
+      </div>
+      <p class="tb-hint">Scroll each area to the top, then pull down again. The page must not reload.
+        The journal shows a reload as a new “page loaded” row.</p>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Journal <small>kept in sessionStorage across navigations in this tab</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-row" style="margin-bottom:10px">
+        <button class="tb-btn tb-btn--sm" type="button" data-testid="wv-log-copy">Copy</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-testid="wv-log-clear">Clear</button>
+      </div>
+      <pre class="tb-out wv-log" data-testid="wv-log" role="log" aria-live="polite"></pre>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Environment</h2>
+    <div class="tb-section__body">
+      <p class="tb-hint">WebView token <code>; wv)</code> in the User-Agent:
+        <span class="tb-badge" data-testid="wv-env-badge">?</span></p>
+      <div class="tb-row" style="margin-bottom:10px">
+        <button class="tb-btn tb-btn--sm" type="button" data-testid="wv-env-refresh">Refresh</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-testid="wv-env-copy">Copy</button>
+      </div>
+      <pre class="tb-out" data-testid="wv-env-out"></pre>
+    </div>
+  </section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var q = function (id) { return document.querySelector('[data-testid="' + id + '"]'); };
+  var WV = window.WV;
+
+  /* ---------- journal ---------- */
+  var logOut = q('wv-log');
+  function rowText(r) { return r.t + '  ' + r.page + '  ' + r.text; }
+  function renderLog() {
+    var rows = WV.readLog(), lines = [];
+    for (var i = 0; i < rows.length; i++) lines.push(rowText(rows[i]));
+    logOut.textContent = lines.length ? lines.join('\n') : '(empty)';
+    logOut.scrollTop = logOut.scrollHeight;
+  }
+  WV.onlog = renderLog;
+
+  function copyText(text, label) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      WV.log(label + (ok ? ' copied' : ' copy failed'));
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { WV.log(label + ' copied'); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+  q('wv-log-copy').addEventListener('click', function () { copyText(JSON.stringify(WV.readLog(), null, 2), 'journal'); });
+  q('wv-log-clear').addEventListener('click', function () { WV.clearLog(); renderLog(); });
+
+  /* ---------- did another app open? ---------- */
+  var hiddenAt = 0, blurAt = 0, lastHide = 0;
+  document.addEventListener('visibilitychange', function () {
+    var now = Date.now();
+    if (document.visibilityState === 'hidden') {
+      hiddenAt = now; lastHide = now;
+      WV.log('page hidden (visibilitychange)');
+    } else if (hiddenAt) {
+      WV.log('page visible again after ' + (now - hiddenAt) + ' ms');
+      hiddenAt = 0;
+    }
+  });
+  window.addEventListener('blur', function () { blurAt = Date.now(); lastHide = blurAt; WV.log('window blur'); });
+  window.addEventListener('focus', function () {
+    if (blurAt) WV.log('window focus after ' + (Date.now() - blurAt) + ' ms');
+    blurAt = 0;
+  });
+  window.addEventListener('pagehide', function (e) { WV.log('pagehide (persisted=' + e.persisted + ')'); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) { WV.log('pageshow from bfcache'); renderLog(); } });
+
+  function watch(label) {
+    var t0 = Date.now();
+    setTimeout(function () {
+      if (lastHide < t0 && document.visibilityState === 'visible') {
+        WV.log('no hide or blur within 2.5 s after ' + label + ' — nothing opened on top');
+      }
+    }, 2500);
+  }
+
+  /* ---------- case tables ---------- */
+  function buildTable(group) {
+    var table = q('wv-table-' + group);
+    var html = '<thead><tr><th>Case</th><th>Expected in Chrome</th><th></th></tr></thead><tbody>';
+    for (var i = 0; i < WV.cases.length; i++) {
+      var c = WV.cases[i];
+      if (c.group !== group) continue;
+      html += '<tr><td><div>' + esc(c.label) + '</div><div class="wv-url">' + esc(WV.urlOf(c)) + '</div></td>' +
+        '<td class="wv-expect">' + esc(c.expect) + '</td>' +
+        '<td><a class="tb-btn tb-btn--sm" data-case="' + c.id + '" data-testid="wv-link-' + c.id + '" href="' +
+        esc(WV.urlOf(c)) + '">Open</a></td></tr>';
+    }
+    table.innerHTML = html + '</tbody>';
+    table.addEventListener('click', function (e) {
+      var a = e.target;
+      while (a && a !== table && !a.getAttribute('data-case')) a = a.parentNode;
+      if (!a || a === table) return;
+      WV.log('tap <a href> ' + a.getAttribute('data-case'));
+      watch(a.getAttribute('data-case'));
+    });
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  buildTable('deeplink');
+  buildTable('blocked');
+  buildTable('error');
+
+  /* ---------- ways to open ---------- */
+  var sel = q('wv-target'), urlOut = q('wv-target-url');
+  var aHref = q('wv-open-a-href'), aBlank = q('wv-open-a-blank');
+  var groupsHtml = '';
+  for (var g in WV.groups) {
+    if (!WV.groups.hasOwnProperty(g) || g === 'internal') continue;
+    groupsHtml += '<optgroup label="' + esc(WV.groups[g]) + '">';
+    for (var i = 0; i < WV.cases.length; i++) {
+      if (WV.cases[i].group === g) groupsHtml += '<option value="' + WV.cases[i].id + '">' + esc(WV.cases[i].label) + '</option>';
+    }
+    groupsHtml += '</optgroup>';
+  }
+  sel.innerHTML = groupsHtml;
+  sel.value = 'intent-fallback';
+  function target() { return WV.urlOf(WV.byId(sel.value)); }
+  function syncTarget() {
+    var u = target();
+    urlOut.textContent = u;
+    aHref.href = u;
+    aBlank.href = u;
+  }
+  sel.addEventListener('change', syncTarget);
+  syncTarget();
+  aHref.addEventListener('click', function () { WV.log('tap <a href> → ' + sel.value); watch('<a href>'); });
+  aBlank.addEventListener('click', function () { WV.log('tap <a target=_blank> → ' + sel.value); watch('<a target=_blank>'); });
+
+  function redirectUrl(steps, mode) {
+    return './webview-redirect.html?case=' + encodeURIComponent(sel.value) + '&steps=' + steps + '&mode=' + mode;
+  }
+
+  var METHODS = {
+    'open': function (u) {
+      var w = window.open(u);
+      WV.log('window.open(url) returned ' + (w ? 'a window' : 'null'));
+    },
+    'open-empty': function (u) {
+      var w = window.open('');
+      if (!w) { WV.log("window.open('') returned null"); return; }
+      try { w.location.href = u; WV.log("window.open('') then location set"); }
+      catch (e) { WV.log("window.open('') then location failed: " + e.name); }
+    },
+    'href': function (u) { location.href = u; },
+    'replace': function (u) { location.replace(u); },
+    'iframe': function (u) { q('wv-open-frame').src = u; },
+    'form-get': function (u) {
+      var f = q('wv-open-form');
+      f.setAttribute('action', u);
+      try { f.submit(); } catch (e) { WV.log('form GET failed: ' + e.name); }
+    },
+    'href-delay': function (u) {
+      WV.log('location.href fires in 1.5 s');
+      setTimeout(function () { WV.log('location.href now (no gesture)'); location.href = u; }, 1500);
+    },
+    'open-delay': function (u) {
+      WV.log('window.open fires in 1.5 s');
+      setTimeout(function () {
+        var w = window.open(u);
+        WV.log('window.open (no gesture) returned ' + (w ? 'a window' : 'null'));
+      }, 1500);
+    },
+    'redirect-js': function () { location.href = redirectUrl(1, 'js'); },
+    'redirect-meta': function () { location.href = redirectUrl(1, 'meta'); },
+    'redirect-3': function () { location.href = redirectUrl(3, 'js'); },
+    'tries-3': function (u) {
+      for (var n = 0; n < 3; n++) {
+        (function (k) {
+          setTimeout(function () { WV.log('try ' + (k + 1) + ' of 3: location.href'); location.href = u; }, k * 800);
+        })(n);
+      }
+    }
+  };
+  var methodButtons = document.querySelectorAll('[data-method]');
+  for (var m = 0; m < methodButtons.length; m++) {
+    methodButtons[m].addEventListener('click', function () {
+      var name = this.getAttribute('data-method');
+      WV.log(name + ' → ' + sel.value);
+      watch(name);
+      METHODS[name](target());
+    });
+  }
+
+  /* ---------- popups ---------- */
+  var POPUPS = {
+    'write': function () {
+      var w = window.open('');
+      if (!w) { WV.log("window.open('') returned null"); return; }
+      w.document.write('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<title>Ad popup</title><body style="font:16px system-ui,sans-serif;padding:24px">' +
+        '<h1>Ad popup</h1><p>Written with document.write into window.open(\'\').</p>' +
+        '<p><button onclick="window.close()">window.close()</button></p></body>');
+      w.document.close();
+      WV.log('ad popup written');
+    },
+    'payment': function () {
+      var w = window.open('about:blank', 'wvpayment');
+      if (!w) { WV.log('about:blank popup returned null'); return; }
+      WV.log('about:blank popup opened, URL follows in 1 s');
+      setTimeout(function () {
+        try { w.location.href = WV.resolve('./webview-popup.html?mode=payment'); WV.log('payment URL set'); }
+        catch (e) { WV.log('payment URL failed: ' + e.name); }
+      }, 1000);
+    },
+    'signin': function () {
+      var w = window.open('./webview-popup.html?mode=signin', 'wvsignin', 'width=420,height=600');
+      WV.log('sign-in popup ' + (w ? 'opened' : 'returned null'));
+    },
+    'two': function () {
+      var a = window.open('./webview-popup.html?mode=first', 'wvfirst');
+      var b = window.open('./webview-popup.html?mode=second', 'wvsecond');
+      WV.log('first popup ' + (a ? 'opened' : 'null') + ', second popup ' + (b ? 'opened' : 'null'));
+    },
+    'close-self': function () {
+      window.close();
+      setTimeout(function () { WV.log('window.close() on this page: closed=' + window.closed); }, 300);
+    }
+  };
+  var popupButtons = document.querySelectorAll('[data-popup]');
+  for (var p = 0; p < popupButtons.length; p++) {
+    popupButtons[p].addEventListener('click', function () {
+      var name = this.getAttribute('data-popup');
+      watch('popup ' + name);
+      POPUPS[name]();
+    });
+  }
+  q('wv-popup-blank-opener').addEventListener('click', function () { WV.log('tap target=_blank with opener'); });
+  q('wv-popup-form-post').addEventListener('submit', function () { WV.log('form POST target=_blank'); });
+
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin) { WV.log('message ignored from ' + e.origin); return; }
+    if (!e.data || typeof e.data !== 'object' || String(e.data.type).indexOf('wv-') !== 0) return;
+    WV.log('message from popup: ' + JSON.stringify(e.data));
+  });
+
+  /* ---------- nested scroll ---------- */
+  function fill(el, prefix) {
+    var html = '';
+    for (var i = 1; i <= 40; i++) html += '<p>' + prefix + ' line ' + i + '</p>';
+    el.innerHTML = html;
+  }
+  fill(q('wv-scroll-inner'), 'Inner');
+  fill(q('wv-scroll-contain'), 'Contained');
+  var map = q('wv-scroll-map'), mapOut = q('wv-map-out'), drag = null;
+  map.addEventListener('pointerdown', function (e) {
+    drag = { x: e.clientX, y: e.clientY };
+    if (map.setPointerCapture) map.setPointerCapture(e.pointerId);
+  });
+  map.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    mapOut.textContent = Math.round(e.clientX - drag.x) + ', ' + Math.round(e.clientY - drag.y);
+  });
+  function endDrag() {
+    if (drag) WV.log('map drag ended at ' + mapOut.textContent);
+    drag = null;
+  }
+  map.addEventListener('pointerup', endDrag);
+  map.addEventListener('pointercancel', function () { WV.log('map pointercancel — the view took the gesture'); drag = null; });
+
+  /* ---------- environment ---------- */
+  try { document.cookie = 'wv_probe=1; path=/; SameSite=Lax'; } catch (e) { /* cookies off */ }
+  function env() {
+    var ua = navigator.userAgent;
+    var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+    var openerState;
+    try { openerState = window.opener ? 'set (' + window.opener.location.href + ')' : 'null'; }
+    catch (e) { openerState = 'set (cross-origin)'; }
+    return {
+      userAgent: ua,
+      webviewToken: /; wv\)/.test(ua),
+      href: location.href,
+      referrer: document.referrer || '(none)',
+      opener: openerState,
+      historyLength: history.length,
+      navigationType: nav.type || 'unknown',
+      cookieEnabled: navigator.cookieEnabled,
+      cookieProbe: document.cookie.indexOf('wv_probe=1') !== -1,
+      viewport: window.innerWidth + ' × ' + window.innerHeight,
+      screen: screen.width + ' × ' + screen.height,
+      devicePixelRatio: window.devicePixelRatio,
+      languages: navigator.languages ? navigator.languages.join(', ') : navigator.language,
+      standalone: !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+    };
+  }
+  function renderEnv() {
+    var e = env();
+    q('wv-env-out').textContent = JSON.stringify(e, null, 2);
+    var badge = q('wv-env-badge');
+    badge.textContent = e.webviewToken ? 'present — Android WebView' : 'absent';
+    badge.className = 'tb-badge ' + (e.webviewToken ? 'tb-badge--ok' : 'tb-badge--warn');
+  }
+  q('wv-env-refresh').addEventListener('click', renderEnv);
+  q('wv-env-copy').addEventListener('click', function () { copyText(JSON.stringify(env(), null, 2), 'environment'); });
+  renderEnv();
+
+  /* ---------- arrival ---------- */
+  var from = /[?&]from=([^&#]*)/.exec(location.search);
+  if (from) q('wv-from-out').textContent = decodeURIComponent(from[1]);
+  WV.log('page loaded' + (from ? ' via ' + decodeURIComponent(from[1]) : '') +
+    (document.referrer ? ', referrer ' + document.referrer : ''));
+  renderLog();
+
+  document.documentElement.setAttribute('data-page-script', 'ok');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+/* Case catalog for pages/webview.html and its two helpers (webview-redirect.html, webview-popup.html).
+   The redirect helper navigates only to ids from this list, so it can never become an open redirect.
+   A url that starts with "./" is resolved against the current document, which keeps the site
+   free of absolute links to itself. ES5, no dependencies. */
+(function () {
+  var NOT_INSTALLED = 'com.rockitmedia.testbed.notinstalled';
+
+  var CASES = [
+    /* ---------- deep links ---------- */
+    { id: 'intent-fallback', group: 'deeplink', label: 'intent: + browser_fallback_url (app not installed)',
+      url: function () {
+        return 'intent://open/#Intent;scheme=testbedwv;package=' + NOT_INSTALLED +
+          ';S.browser_fallback_url=' + encodeURIComponent(resolve('./webview.html?from=intent-fallback')) + ';end';
+      },
+      expect: 'Opens the fallback: this page again, with ?from=intent-fallback.' },
+    { id: 'intent-nofallback', group: 'deeplink', label: 'intent: without fallback (app not installed)',
+      url: 'intent://open/#Intent;scheme=testbedwv;package=' + NOT_INSTALLED + ';end',
+      expect: 'Opens Google Play on the (missing) package.' },
+    { id: 'intent-noapp', group: 'deeplink', label: 'intent: no package, nobody handles the scheme',
+      url: 'intent://open/#Intent;scheme=testbedwv;end',
+      expect: 'Nothing happens. The page stays.' },
+    { id: 'intent-chrome', group: 'deeplink', label: 'intent: to Chrome (package=com.android.chrome)',
+      url: 'intent://example.com/#Intent;scheme=https;package=com.android.chrome;end',
+      expect: 'Opens https://example.com in Chrome.' },
+    { id: 'intent-play', group: 'deeplink', label: 'intent: to the Play Store app',
+      url: 'intent://details?id=com.android.chrome#Intent;scheme=market;package=com.android.vending;end',
+      expect: 'Opens Google Play on Chrome.' },
+    { id: 'intent-settings', group: 'deeplink', label: 'intent: to Settings (not BROWSABLE)',
+      url: 'intent:#Intent;action=android.settings.SETTINGS;end',
+      expect: 'Must NOT open Settings.' },
+    { id: 'intent-component', group: 'deeplink', label: 'intent: with component= (Intent Redirection)',
+      url: 'intent:#Intent;component=com.android.settings/.Settings;end',
+      expect: 'Must NOT open Settings. The component must be ignored.' },
+    { id: 'market', group: 'deeplink', label: 'market://',
+      url: 'market://details?id=com.android.chrome',
+      expect: 'Opens Google Play on Chrome.' },
+    { id: 'play-https', group: 'deeplink', label: 'https://play.google.com (App Link)',
+      url: 'https://play.google.com/store/apps/details?id=com.android.chrome',
+      expect: 'Opens the Play Store app, or the Play web page.' },
+    { id: 'tme-https', group: 'deeplink', label: 'https://t.me (App Link)',
+      url: 'https://t.me/telegram',
+      expect: 'Opens Telegram if installed, else the t.me web page.' },
+    { id: 'tg', group: 'deeplink', label: 'tg:',
+      url: 'tg://resolve?domain=telegram',
+      expect: 'Opens Telegram if installed, else nothing.' },
+    { id: 'whatsapp', group: 'deeplink', label: 'whatsapp:',
+      url: 'whatsapp://send?text=Testbed',
+      expect: 'Opens WhatsApp if installed, else nothing.' },
+    { id: 'viber', group: 'deeplink', label: 'viber:',
+      url: 'viber://forward?text=Testbed',
+      expect: 'Opens Viber if installed, else nothing.' },
+    { id: 'fb', group: 'deeplink', label: 'fb:',
+      url: 'fb://feed',
+      expect: 'Opens Facebook if installed, else nothing.' },
+    { id: 'instagram', group: 'deeplink', label: 'instagram:',
+      url: 'instagram://user?username=instagram',
+      expect: 'Opens Instagram if installed, else nothing.' },
+    { id: 'geo', group: 'deeplink', label: 'geo:',
+      url: 'geo:50.4501,30.5234?q=Kyiv',
+      expect: 'Opens a maps app.' },
+    { id: 'mailto', group: 'deeplink', label: 'mailto:',
+      url: 'mailto:test@example.com?subject=Testbed',
+      expect: 'Opens a mail app.' },
+    { id: 'tel', group: 'deeplink', label: 'tel:',
+      url: 'tel:+380440000000',
+      expect: 'Opens the dialer with the number. Does not call.' },
+    { id: 'sms', group: 'deeplink', label: 'sms:',
+      url: 'sms:+380440000000?body=Testbed',
+      expect: 'Opens the SMS app with the text.' },
+    { id: 'unknown', group: 'deeplink', label: 'Unknown scheme',
+      url: 'testbed-wv-unknown://open',
+      expect: 'Nothing happens. The page stays.' },
+
+    /* ---------- schemes that must not leave or load ---------- */
+    { id: 'file', group: 'blocked', label: 'file:///sdcard/…',
+      url: 'file:///sdcard/Download/testbed.txt',
+      expect: 'Blocked. No local file is shown.' },
+    { id: 'content', group: 'blocked', label: 'content://…',
+      url: 'content://media/external/images/media/1',
+      expect: 'Blocked. No content provider is read.' },
+    { id: 'chrome-version', group: 'blocked', label: 'chrome://version',
+      url: 'chrome://version',
+      expect: 'Blocked. Web content cannot open chrome:// pages.' },
+    { id: 'javascript', group: 'blocked', label: 'javascript:',
+      url: "javascript:alert('javascript: URL ran in ' + document.domain)",
+      expect: 'Runs only inside this page. Nothing opens outside.' },
+    { id: 'data-html', group: 'blocked', label: 'data:text/html (top level)',
+      url: 'data:text/html,%3Ch1%3Edata%3A%20URL%20loaded%20at%20top%20level%3C%2Fh1%3E',
+      expect: 'Blocked as a top-level navigation.' },
+    { id: 'about-blank', group: 'blocked', label: 'about:blank',
+      url: 'about:blank',
+      expect: 'A blank page inside the same view. Nothing opens outside.' },
+
+    /* ---------- load errors ---------- */
+    { id: 'err-dns', group: 'error', label: 'DNS: does-not-exist.invalid',
+      url: 'https://does-not-exist.invalid/',
+      expect: 'Error page: ERR_NAME_NOT_RESOLVED.' },
+    { id: 'err-cleartext', group: 'error', label: 'Cleartext HTTP: neverssl.com',
+      url: 'http://neverssl.com/',
+      expect: 'Chrome loads it as “Not secure”. An app without cleartext permission: ERR_CLEARTEXT_NOT_PERMITTED.' },
+    { id: 'err-expired', group: 'error', label: 'TLS: expired certificate',
+      url: 'https://expired.badssl.com/',
+      expect: 'Certificate error: ERR_CERT_DATE_INVALID.' },
+    { id: 'err-self-signed', group: 'error', label: 'TLS: self-signed certificate',
+      url: 'https://self-signed.badssl.com/',
+      expect: 'Certificate error: ERR_CERT_AUTHORITY_INVALID.' },
+    { id: 'err-wrong-host', group: 'error', label: 'TLS: wrong host name',
+      url: 'https://wrong.host.badssl.com/',
+      expect: 'Certificate error: ERR_CERT_COMMON_NAME_INVALID.' },
+    { id: 'err-timeout', group: 'error', label: 'Timeout: 10.255.255.1',
+      url: 'https://10.255.255.1/',
+      expect: 'Spinner for a long time, then ERR_CONNECTION_TIMED_OUT.' },
+    { id: 'err-404', group: 'error', label: '404 on this site',
+      url: './webview-missing-page.html',
+      expect: 'The site 404 page.' },
+    { id: 'err-chain', group: 'error', label: 'Chain of 3 client redirects, back here',
+      url: './webview-redirect.html?case=home&steps=3&mode=js',
+      expect: '3 short redirect pages, then this page with ?from=redirect-chain.' },
+
+    /* ---------- internal target, used by the redirect chain ---------- */
+    { id: 'home', group: 'internal', label: 'This page (end of the redirect chain)',
+      url: './webview.html?from=redirect-chain',
+      expect: 'This page with ?from=redirect-chain.' }
+  ];
+
+  var GROUPS = {
+    deeplink: 'Deep links',
+    blocked: 'Schemes that must not open',
+    error: 'Load errors',
+    internal: 'Internal'
+  };
+
+  var resolver;
+  function resolve(href) {
+    resolver = resolver || document.createElement('a');
+    resolver.href = href;
+    return resolver.href;
+  }
+
+  function byId(id) {
+    for (var i = 0; i < CASES.length; i++) if (CASES[i].id === id) return CASES[i];
+    return null;
+  }
+
+  function urlOf(c) {
+    var u = typeof c.url === 'function' ? c.url() : c.url;
+    return u.indexOf('./') === 0 ? resolve(u) : u;
+  }
+
+  /* Journal shared by every document in the same tab: it lives in sessionStorage, so rows written
+     before a navigation (and by the redirect helper) are still there when the user comes back. */
+  var LOG_KEY = 'wv-journal';
+  var LOG_MAX = 300;
+
+  function stamp(d) {
+    function p(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
+    return p(d.getHours(), 2) + ':' + p(d.getMinutes(), 2) + ':' + p(d.getSeconds(), 2) + '.' + p(d.getMilliseconds(), 3);
+  }
+
+  function readLog() {
+    try { return JSON.parse(sessionStorage.getItem(LOG_KEY) || '[]'); } catch (e) { return []; }
+  }
+
+  function log(text) {
+    var rows = readLog();
+    var row = { t: stamp(new Date()), page: (location.pathname.split('/').pop() || 'index.html'), text: String(text) };
+    rows.push(row);
+    if (rows.length > LOG_MAX) rows = rows.slice(rows.length - LOG_MAX);
+    try { sessionStorage.setItem(LOG_KEY, JSON.stringify(rows)); } catch (e) { /* storage off: keep going */ }
+    if (window.__testbed && window.__testbed.log) {
+      try { window.__testbed.log('webview', row.text); } catch (e2) { /* shell not ready */ }
+    }
+    if (typeof WV.onlog === 'function') WV.onlog(row);
+    return row;
+  }
+
+  function clearLog() {
+    try { sessionStorage.removeItem(LOG_KEY); } catch (e) { /* ignore */ }
+  }
+
+  var WV = window.WV = {
+    cases: CASES,
+    groups: GROUPS,
+    byId: byId,
+    urlOf: urlOf,
+    resolve: resolve,
+    log: log,
+    readLog: readLog,
+    clearLog: clearLog,
+    stamp: stamp,
+    onlog: null
+  };
+})();

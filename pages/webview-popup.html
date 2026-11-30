@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Popup — Browser Testbed</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; font: 15px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: #222; background: #fff; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  button { font: inherit; padding: 9px 14px; margin: 0 8px 8px 0; border-radius: 8px; border: 1px solid #bbb; background: #f4f4f4; }
+  button.primary { background: #1a5fd6; border-color: #1a5fd6; color: #fff; }
+  pre { font-size: 12px; background: #f4f4f4; padding: 10px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
+</style>
+<script src="../assets/js/webview-cases.js"></script>
+</head>
+<body>
+<h1 data-testid="wvp-title">Popup</h1>
+<p data-testid="wvp-lede"></p>
+<div>
+  <button class="primary" type="button" data-testid="wvp-signin" hidden>Sign in as test user</button>
+  <button type="button" data-testid="wvp-post">postMessage to opener</button>
+  <button type="button" data-testid="wvp-close">window.close()</button>
+</div>
+<pre data-testid="wvp-out"></pre>
+<p><a href="./webview.html" data-testid="wvp-back">Open WebView &amp; deep links here</a></p>
+<script>
+/* Popup helper for pages/webview.html. ?mode=signin|payment|opener|first|second|post */
+(function () {
+  var q = function (id) { return document.querySelector('[data-testid="' + id + '"]'); };
+  var m = /[?&]mode=([a-z]+)/.exec(location.search);
+  var mode = m ? m[1] : 'plain';
+  var TEXT = {
+    signin: ['Sign in', 'A fake sign-in. The button sends a token to the opener with postMessage, then closes this window.'],
+    payment: ['Payment', 'This window opened as about:blank and got its URL 1 s later, like a payment popup.'],
+    opener: ['target="_blank" with opener', 'Opened by a link without rel=noopener, so window.opener should be set.'],
+    first: ['First popup', 'The first of two window.open calls from one tap.'],
+    second: ['Second popup', 'The second of two window.open calls from one tap. Browsers usually block it.'],
+    post: ['Form POST', 'A static host answers POST with 405, so this text appears only on a server that accepts POST.'],
+    plain: ['Popup', 'No mode given.']
+  };
+  var t = TEXT[mode] || TEXT.plain;
+  document.title = t[0] + ' — Browser Testbed';
+  q('wvp-title').textContent = t[0];
+  q('wvp-lede').textContent = t[1];
+
+  var out = q('wvp-out');
+  function show(extra) {
+    var opener;
+    try { opener = window.opener ? 'set, ' + window.opener.location.href : 'null'; }
+    catch (e) { opener = 'set, cross-origin'; }
+    out.textContent = 'mode: ' + mode + '\nwindow.opener: ' + opener + '\nwindow.name: ' + (window.name || '(empty)') +
+      '\nhistory.length: ' + history.length + '\nreferrer: ' + (document.referrer || '(none)') + (extra ? '\n\n' + extra : '');
+  }
+  show();
+
+  function post(type, extra) {
+    if (!window.opener) { show('No window.opener: cannot postMessage.'); return false; }
+    var msg = { type: type, mode: mode };
+    for (var k in extra) if (extra.hasOwnProperty(k)) msg[k] = extra[k];
+    try { window.opener.postMessage(msg, location.origin); show('Sent ' + JSON.stringify(msg)); return true; }
+    catch (e) { show('postMessage failed: ' + e.name); return false; }
+  }
+  function closeAndReport() {
+    window.close();
+    setTimeout(function () { show('window.close() was ignored. closed=' + window.closed); }, 300);
+  }
+
+  if (mode === 'signin') {
+    var btn = q('wvp-signin');
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      post('wv-signin', { token: 'test-token-' + Date.now() });
+      closeAndReport();
+    });
+  }
+  q('wvp-post').addEventListener('click', function () { post('wv-ping', {}); });
+  q('wvp-close').addEventListener('click', closeAndReport);
+
+  if (window.WV) WV.log('popup page loaded: ' + mode + ', opener ' + (window.opener ? 'set' : 'null'));
+  document.documentElement.setAttribute('data-page-script', 'ok');
+})();
+</script>
+</body>
+</html>

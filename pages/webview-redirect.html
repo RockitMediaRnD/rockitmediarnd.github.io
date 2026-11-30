@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Redirecting — Browser Testbed</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         gap: 12px; padding: 24px; text-align: center; font: 15px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+         color: #333; background: #fff; }
+  code { font-size: 12px; word-break: break-all; color: #666; }
+  .err { color: #b00020; }
+</style>
+<script src="../assets/js/webview-cases.js"></script>
+<script>
+/* Client-side redirect helper for pages/webview.html.
+   ?case=<id from webview-cases.js>&steps=1..5&mode=js|meta[&n=<current step>]
+   Only catalog ids are accepted, so this page can never send a visitor to an arbitrary URL. */
+(function () {
+  function param(name) {
+    var m = new RegExp('[?&]' + name + '=([^&#]*)').exec(location.search);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  var c = window.WV && WV.byId(param('case'));
+  var steps = parseInt(param('steps'), 10);
+  var n = parseInt(param('n'), 10) || 1;
+  var mode = param('mode') === 'meta' ? 'meta' : 'js';
+  var state = window.__wvRedirect = { ok: false, step: n, steps: steps, mode: mode, next: '' };
+
+  if (!c || isNaN(steps) || steps < 1 || steps > 5 || n < 1 || n > steps) {
+    state.error = 'Unknown case or bad step count. Nothing to redirect to.';
+    return;
+  }
+  state.ok = true;
+  state.next = n < steps
+    ? WV.resolve('./webview-redirect.html?case=' + encodeURIComponent(c.id) + '&steps=' + steps + '&mode=' + mode + '&n=' + (n + 1))
+    : WV.urlOf(c);
+  WV.log('redirect page ' + n + ' of ' + steps + ' (' + mode + ') → ' + (n < steps ? 'next redirect page' : c.id));
+
+  if (mode === 'meta') {
+    var meta = document.createElement('meta');
+    meta.httpEquiv = 'refresh';
+    meta.content = '0.4;url=' + state.next;
+    document.head.appendChild(meta);
+  } else {
+    window.addEventListener('load', function () {
+      setTimeout(function () { location.replace(state.next); }, 400);
+    });
+  }
+})();
+</script>
+</head>
+<body>
+<p data-testid="wvr-status">Redirecting…</p>
+<code data-testid="wvr-next"></code>
+<p><a href="./webview.html" data-testid="wvr-back">Back to WebView &amp; deep links</a></p>
+<script>
+(function () {
+  var s = window.__wvRedirect || { ok: false, error: 'The case catalog did not load.' };
+  var status = document.querySelector('[data-testid="wvr-status"]');
+  if (s.ok) {
+    status.textContent = 'Redirect ' + s.step + ' of ' + s.steps + ' (' + (s.mode === 'meta' ? 'meta refresh' : 'JavaScript') + ')…';
+    document.querySelector('[data-testid="wvr-next"]').textContent = s.next;
+  } else {
+    status.textContent = s.error;
+    status.className = 'err';
+  }
+  document.documentElement.setAttribute('data-page-script', 'ok');
+})();
+</script>
+</body>
+</html>
