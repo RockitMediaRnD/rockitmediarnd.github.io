@@ -13,19 +13,19 @@
   code { font-size: 12px; word-break: break-all; color: #666; }
   .err { color: #b00020; }
 </style>
-<script src="../assets/js/webview-cases.js"></script>
+<script src="../assets/js/deep-link-cases.js"></script>
 <script>
-/* Client-side redirect helper for pages/webview.html.
-   ?case=<id from webview-cases.js>&steps=1..5&mode=js|meta[&n=<current step>]
+/* Client-side redirect helper for pages/deep-links.html.
+   ?case=<id from deep-link-cases.js>&steps=1..5&mode=js|meta[&n=<current step>]
    Only catalog ids are accepted, so this page can never send a visitor to an arbitrary URL. */
 (function () {
-  if (!window.WV) return;
-  var param = WV.param;
-  var c = WV.byId(param('case'));
+  if (!window.DL) return;
+  var param = DL.param;
+  var c = DL.byId(param('case'));
   var steps = parseInt(param('steps'), 10);
   var n = parseInt(param('n'), 10) || 1;
   var mode = param('mode') === 'meta' ? 'meta' : 'js';
-  var state = window.__wvRedirect = { ok: false, step: n, steps: steps, mode: mode, next: '' };
+  var state = window.__dlRedirect = { ok: false, step: n, steps: steps, mode: mode, next: '' };
 
   if (c && c.noRedirect) {
     state.error = 'The case "' + c.id + '" runs script or a data URL, so this helper does not redirect to it.';
@@ -37,9 +37,9 @@
   }
   state.ok = true;
   state.next = n < steps
-    ? WV.resolve('./webview-redirect.html?case=' + encodeURIComponent(c.id) + '&steps=' + steps + '&mode=' + mode + '&n=' + (n + 1))
-    : WV.urlOf(c);
-  WV.log('redirect page ' + n + ' of ' + steps + ' (' + mode + ') → ' + (n < steps ? 'next redirect page' : c.id));
+    ? DL.resolve('./deep-links-redirect.html?case=' + encodeURIComponent(c.id) + '&steps=' + steps + '&mode=' + mode + '&n=' + (n + 1))
+    : DL.urlOf(c);
+  DL.log('redirect page ' + n + ' of ' + steps + ' (' + mode + ') → ' + (n < steps ? 'next redirect page' : c.id));
 
   if (mode === 'meta') {
     var meta = document.createElement('meta');
@@ -55,16 +55,16 @@
 </script>
 </head>
 <body>
-<p data-testid="wvr-status">Redirecting…</p>
-<code data-testid="wvr-next"></code>
-<p><a href="./webview.html" data-testid="wvr-back">Back to WebView &amp; deep links</a></p>
+<p data-testid="dlr-status">Redirecting…</p>
+<code data-testid="dlr-next"></code>
+<p><a href="./deep-links.html" data-testid="dlr-back">Back to Deep links &amp; app handoff</a></p>
 <script>
 (function () {
-  var s = window.__wvRedirect || { ok: false, error: 'The case catalog did not load.' };
-  var status = document.querySelector('[data-testid="wvr-status"]');
+  var s = window.__dlRedirect || { ok: false, error: 'The case catalog did not load.' };
+  var status = document.querySelector('[data-testid="dlr-status"]');
   if (s.ok) {
     status.textContent = 'Redirect ' + s.step + ' of ' + s.steps + ' (' + (s.mode === 'meta' ? 'meta refresh' : 'JavaScript') + ')…';
-    document.querySelector('[data-testid="wvr-next"]').textContent = s.next;
+    document.querySelector('[data-testid="dlr-next"]').textContent = s.next;
   } else {
     status.textContent = s.error;
     status.className = 'err';

@@ -22,7 +22,7 @@ window.TESTBED_PAGES = [
 
   { id: 'navigation', title: 'Navigation & history', file: 'pages/navigation.html', section: 'Navigation',
     desc: 'Links, hashes, History API, routers, iframes, popups, redirects, beforeunload.' },
-  { id: 'webview', title: 'WebView & deep links', file: 'pages/webview.html', section: 'Navigation',
+  { id: 'deep-links', title: 'Deep links & app handoff', file: 'pages/deep-links.html', section: 'Navigation',
     desc: 'intent:, market: and app schemes through every navigation path, popups, load errors, nested scroll.' },
   { id: 'nav-step-1', title: 'Multi-page flow', file: 'pages/nav-step-1.html', section: 'Navigation',
     desc: 'Three real documents chained for back/forward and bfcache checks.' },

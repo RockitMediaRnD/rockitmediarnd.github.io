@@ -13,20 +13,20 @@
   button.primary { background: #1a5fd6; border-color: #1a5fd6; color: #fff; }
   pre { font-size: 12px; background: #f4f4f4; padding: 10px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
 </style>
-<script src="../assets/js/webview-cases.js"></script>
+<script src="../assets/js/deep-link-cases.js"></script>
 </head>
 <body>
-<h1 data-testid="wvp-title">Popup</h1>
-<p data-testid="wvp-lede"></p>
+<h1 data-testid="dlp-title">Popup</h1>
+<p data-testid="dlp-lede"></p>
 <div>
-  <button class="primary" type="button" data-testid="wvp-signin" hidden>Sign in as test user</button>
-  <button type="button" data-testid="wvp-post">postMessage to opener</button>
-  <button type="button" data-testid="wvp-close">window.close()</button>
+  <button class="primary" type="button" data-testid="dlp-signin" hidden>Sign in as test user</button>
+  <button type="button" data-testid="dlp-post">postMessage to opener</button>
+  <button type="button" data-testid="dlp-close">window.close()</button>
 </div>
-<pre data-testid="wvp-out"></pre>
-<p><a href="./webview.html" data-testid="wvp-back">Open WebView &amp; deep links here</a></p>
+<pre data-testid="dlp-out"></pre>
+<p><a href="./deep-links.html" data-testid="dlp-back">Open Deep links &amp; app handoff here</a></p>
 <script>
-/* Popup helper for pages/webview.html. ?mode=signin|payment|opener|relopener|first|second|post
+/* Popup helper for pages/deep-links.html. ?mode=signin|payment|opener|relopener|first|second|post
    A popup does not share the opener's sessionStorage journal, so it reports to the opener with postMessage. */
 (function () {
   var q = function (id) { return document.querySelector('[data-testid="' + id + '"]'); };
@@ -44,10 +44,10 @@
   };
   var t = TEXT[mode] || TEXT.plain;
   document.title = t[0] + ' — Browser Testbed';
-  q('wvp-title').textContent = t[0];
-  q('wvp-lede').textContent = t[1];
+  q('dlp-title').textContent = t[0];
+  q('dlp-lede').textContent = t[1];
 
-  var out = q('wvp-out');
+  var out = q('dlp-out');
   function show(extra) {
     var opener;
     try { opener = window.opener ? 'set, ' + window.opener.location.href : 'null'; }
@@ -70,19 +70,19 @@
   }
 
   if (mode === 'signin') {
-    var btn = q('wvp-signin');
+    var btn = q('dlp-signin');
     btn.hidden = false;
     btn.addEventListener('click', function () {
-      post('wv-signin', { token: 'test-token-' + Date.now() });
+      post('dl-signin', { token: 'test-token-' + Date.now() });
       closeAndReport();
     });
   }
-  q('wvp-post').addEventListener('click', function () { post('wv-ping', {}); });
-  q('wvp-close').addEventListener('click', closeAndReport);
+  q('dlp-post').addEventListener('click', function () { post('dl-ping', {}); });
+  q('dlp-close').addEventListener('click', closeAndReport);
 
-  if (window.WV) WV.log('popup page loaded: ' + mode + ', opener ' + (window.opener ? 'set' : 'null'));
+  if (window.DL) DL.log('popup page loaded: ' + mode + ', opener ' + (window.opener ? 'set' : 'null'));
   if (window.opener) {
-    try { window.opener.postMessage({ type: 'wv-popup-loaded', mode: mode }, location.origin); } catch (e) { /* cross-origin opener */ }
+    try { window.opener.postMessage({ type: 'dl-popup-loaded', mode: mode }, location.origin); } catch (e) { /* cross-origin opener */ }
   }
   document.documentElement.setAttribute('data-page-script', 'ok');
 })();

@@ -1,4 +1,4 @@
-/* Case catalog for pages/webview.html and its two helpers (webview-redirect.html, webview-popup.html).
+/* Case catalog for pages/deep-links.html and its two helpers (deep-links-redirect.html, deep-links-popup.html).
    The redirect helper navigates only to ids from this list, so it can never become an open redirect.
    A url that starts with "./" is resolved against the current document, which keeps the site
    free of absolute links to itself. ES5, no dependencies. */
@@ -9,15 +9,15 @@
     /* ---------- deep links ---------- */
     { id: 'intent-fallback', group: 'deeplink', label: 'intent: + browser_fallback_url (app not installed)',
       url: function () {
-        return 'intent://open/#Intent;scheme=testbedwv;package=' + NOT_INSTALLED +
-          ';S.browser_fallback_url=' + encodeURIComponent(resolve('./webview.html?from=intent-fallback')) + ';end';
+        return 'intent://open/#Intent;scheme=testbeddl;package=' + NOT_INSTALLED +
+          ';S.browser_fallback_url=' + encodeURIComponent(resolve('./deep-links.html?from=intent-fallback')) + ';end';
       },
       expect: 'Opens the fallback: this page again, with ?from=intent-fallback.' },
     { id: 'intent-nofallback', group: 'deeplink', label: 'intent: without fallback (app not installed)',
-      url: 'intent://open/#Intent;scheme=testbedwv;package=' + NOT_INSTALLED + ';end',
+      url: 'intent://open/#Intent;scheme=testbeddl;package=' + NOT_INSTALLED + ';end',
       expect: 'Opens Google Play on the (missing) package.' },
     { id: 'intent-noapp', group: 'deeplink', label: 'intent: no package, nobody handles the scheme',
-      url: 'intent://open/#Intent;scheme=testbedwv;end',
+      url: 'intent://open/#Intent;scheme=testbeddl;end',
       expect: 'Nothing happens. The page stays.' },
     { id: 'intent-chrome', group: 'deeplink', label: 'intent: to Chrome (package=com.android.chrome)',
       url: 'intent://example.com/#Intent;scheme=https;package=com.android.chrome;end',
@@ -68,7 +68,7 @@
       url: 'sms:+380440000000?body=Testbed',
       expect: 'Opens the SMS app with the text.' },
     { id: 'unknown', group: 'deeplink', label: 'Unknown scheme',
-      url: 'testbed-wv-unknown://open',
+      url: 'testbed-dl-unknown://open',
       expect: 'Nothing happens. The page stays.' },
 
     /* ---------- schemes that must not leave or load ---------- */
@@ -111,15 +111,15 @@
       url: 'https://10.255.255.1/',
       expect: 'The old page stays for more than 40 s while the load runs, then ERR_CONNECTION_TIMED_OUT.' },
     { id: 'err-404', group: 'error', label: '404 on this site',
-      url: './webview-missing-page.html',
+      url: './deep-links-missing-page.html',
       expect: 'The site 404 page.' },
     { id: 'err-chain', group: 'error', label: 'Chain of 3 client redirects, back here',
-      url: './webview-redirect.html?case=home&steps=3&mode=js',
+      url: './deep-links-redirect.html?case=home&steps=3&mode=js',
       expect: '3 short redirect pages, then this page with ?from=redirect-chain.', noSelect: true },
 
     /* ---------- internal target, used by the redirect chain ---------- */
     { id: 'home', group: 'internal', label: 'This page (end of the redirect chain)',
-      url: './webview.html?from=redirect-chain',
+      url: './deep-links.html?from=redirect-chain',
       expect: 'This page with ?from=redirect-chain.' }
   ];
 
@@ -151,7 +151,7 @@
      navigation (and by the redirect helper) are still there when the user comes back. A popup gets
      only a copy (window.open) or an empty store (target=_blank), so popups report through postMessage.
      If storage is off, rows stay in memory for the current document only. */
-  var LOG_KEY = 'wv-journal';
+  var LOG_KEY = 'dl-journal';
   var LOG_MAX = 300;
 
   function stamp(d) {
@@ -180,9 +180,9 @@
       try { sessionStorage.setItem(LOG_KEY, JSON.stringify(rows)); } catch (e) { storageOk = false; }
     }
     if (window.__testbed && window.__testbed.log) {
-      try { window.__testbed.log('webview', row.text); } catch (e2) { /* shell not ready */ }
+      try { window.__testbed.log('deeplink', row.text); } catch (e2) { /* shell not ready */ }
     }
-    if (typeof WV.onlog === 'function') WV.onlog(row);
+    if (typeof DL.onlog === 'function') DL.onlog(row);
     return row;
   }
 
@@ -198,7 +198,7 @@
     try { return decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { return ''; }
   }
 
-  var WV = window.WV = {
+  var DL = window.DL = {
     cases: CASES,
     groups: GROUPS,
     byId: byId,
