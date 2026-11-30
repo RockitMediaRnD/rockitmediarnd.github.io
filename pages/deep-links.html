@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deep links &amp; app handoff — Browser Testbed</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../assets/css/testbed.css">
+<script src="../assets/js/nav-data.js" defer></script>
+<script src="../assets/js/testbed.js" defer></script>
+<script src="../assets/js/deep-link-cases.js" defer></script>
+<style>
+  .dl-url { font-family: var(--mono); font-size: 12px; word-break: break-all; color: var(--fg-muted); }
+  .dl-expect { font-size: 13px; color: var(--fg-muted); }
+  .dl-table td:last-child { white-space: nowrap; }
+  @media (max-width: 640px) {
+    .dl-table thead { display: none; }
+    .dl-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .dl-table td { display: block; border: 0; padding: 3px 10px; }
+  }
+  .dl-frame { width: 100%; height: 120px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-sunken); }
+  .dl-scroll { height: 180px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm);
+               background: var(--bg-sunken); padding: 8px 12px; font-size: 13px; }
+  .dl-scroll p { margin: 0 0 8px; }
+  .dl-contain { overscroll-behavior: contain; }
+  .dl-carousel { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .dl-carousel > div { flex: 0 0 70%; height: 110px; scroll-snap-align: start; border-radius: var(--radius-sm);
+                       display: flex; align-items: center; justify-content: center; font-weight: 600;
+                       background: var(--accent-soft); border: 1px solid var(--border); }
+  .dl-map { height: 180px; touch-action: none; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+            background: repeating-linear-gradient(0deg, var(--bg-sunken) 0 23px, var(--border) 23px 24px),
+                        repeating-linear-gradient(90deg, transparent 0 23px, var(--border) 23px 24px);
+            display: flex; align-items: center; justify-content: center; font-size: 13px; user-select: none; }
+  .dl-log { max-height: 320px; }
+</style>
+</head>
+<body data-page="deep-links">
+<main class="tb-main" id="main">
+
+  <section class="tb-section">
+    <h2>How to use this page</h2>
+    <div class="tb-section__body">
+      <p class="tb-note">Run every case in Chrome on Android first (the reference behaviour), then in the browser or app under test: an in-app WebView, a Custom Tab, Safari, a WKWebView.
+        The “Expected” column is the Chrome result. When another app opens, the journal at the bottom records
+        that this page was hidden and how long it took to come back.</p>
+      <p class="tb-hint">Arrived via: <code data-testid="dl-from-out">(direct)</code></p>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Deep links <small>plain &lt;a href&gt;, one tap each</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-table-wrap"><table class="tb-table dl-table" data-testid="dl-table-deeplink"></table></div>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Schemes that must not open <small>local files, browser pages, script and data URLs</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-table-wrap"><table class="tb-table dl-table" data-testid="dl-table-blocked"></table></div>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Ways to open a target <small>the same URL through every navigation path</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-field" style="max-width:520px">
+        <label for="dl-target">Target</label>
+        <select id="dl-target" data-testid="dl-target"></select>
+        <code class="dl-url" data-testid="dl-target-url"></code>
+      </div>
+      <div class="tb-field" style="max-width:520px;margin-top:12px">
+        <label for="dl-delay">When the method starts</label>
+        <select id="dl-delay" data-testid="dl-delay">
+          <option value="0">On the tap (user gesture)</option>
+          <option value="6000">6 s after the tap (user activation has expired)</option>
+        </select>
+        <span class="tb-hint">Chrome keeps a tap's user activation for about 5 s. 6 s puts every method below outside it.</span>
+      </div>
+      <div class="tb-label" style="margin:14px 0 6px">Methods</div>
+      <div class="tb-row">
+        <a class="tb-btn tb-btn--sm" href="#" data-testid="dl-open-a-href">&lt;a href&gt;</a>
+        <a class="tb-btn tb-btn--sm" href="#" target="_blank" data-testid="dl-open-a-blank">&lt;a target="_blank"&gt;</a>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="open" data-testid="dl-open-window-open">window.open(url)</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="open-empty" data-testid="dl-open-window-empty">window.open('') then location</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="href" data-testid="dl-open-location-href">location.href</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="replace" data-testid="dl-open-location-replace">location.replace</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="iframe" data-testid="dl-open-iframe">iframe src</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="form-get" data-testid="dl-open-form-get">form GET</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="tries-3" data-testid="dl-open-tries-3">3 tries in a row (location.href)</button>
+      </div>
+      <div class="tb-label" style="margin:14px 0 6px">Tap, then a client redirect page on this site</div>
+      <div class="tb-row">
+        <button class="tb-btn tb-btn--sm" type="button" data-method="redirect-js" data-testid="dl-open-redirect-js">JS redirect page</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="redirect-meta" data-testid="dl-open-redirect-meta">meta refresh page</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-method="redirect-3" data-testid="dl-open-redirect-3">3 pages on this site, then target</button>
+      </div>
+      <iframe class="dl-frame" style="margin-top:12px" title="Frame for the iframe src case" data-testid="dl-open-frame"></iframe>
+      <form method="get" target="_self" data-testid="dl-open-form" style="display:none"></form>
+      <p class="tb-hint">Chrome blocks external apps without a recent user gesture. Run each method twice, once per
+        “When the method starts” value. The redirect row ignores that value. Chrome can carry the tap's gesture through a client redirect, so the redirect
+        row is not a pure no-gesture case. In Chrome 133, <code>window.open('')</code> then <code>location</code> opens a
+        blank tab and no app, even on a tap. The redirect helper does not run the <code>javascript:</code> and
+        <code>data:</code> cases.</p>
+      <p class="tb-hint">window.open and the frame keep a link to this page on purpose (no <code>noopener</code>, no
+        <code>sandbox</code>), because ads and payment pages run that way. Do not open the plain-HTTP case on an untrusted network.</p>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Popups <small>ads, payments, sign-in</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-row">
+        <button class="tb-btn tb-btn--sm" type="button" data-popup="write" data-testid="dl-popup-write">window.open('') + document.write (ad)</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-popup="payment" data-testid="dl-popup-payment">about:blank, URL after 1 s (payment)</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-popup="signin" data-testid="dl-popup-signin">Sign-in popup (postMessage + close)</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-popup="two" data-testid="dl-popup-two">2 × window.open in 1 tap</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-popup="close-self" data-testid="dl-popup-close-self">window.close() on this page (closes the tab if its history has 1 entry)</button>
+        <a class="tb-btn tb-btn--sm" href="./deep-links-popup.html?mode=opener" target="_blank" data-testid="dl-popup-blank-opener">target="_blank", no rel (opener: null)</a>
+        <a class="tb-btn tb-btn--sm" href="./deep-links-popup.html?mode=relopener" target="_blank" rel="opener" data-testid="dl-popup-blank-relopener">target="_blank" rel="opener" (opener: set)</a>
+      </div>
+      <form method="post" action="./deep-links-popup.html?mode=post" target="_blank" data-testid="dl-popup-form-post" style="margin-top:10px">
+        <input type="hidden" name="probe" value="testbed">
+        <button class="tb-btn tb-btn--sm" type="submit" data-testid="dl-popup-form-post-submit">form POST target="_blank"</button>
+      </form>
+      <p class="tb-hint">A static host answers POST with 405. That is expected: the case checks that a new window opens.</p>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Load errors <small>these hosts fail on purpose</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-table-wrap"><table class="tb-table dl-table" data-testid="dl-table-error"></table></div>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Nested scroll <small>a pull inside must not reload the page</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+        <div>
+          <div class="tb-label" style="margin-bottom:6px">Inner scroll</div>
+          <div class="dl-scroll" data-testid="dl-scroll-inner"></div>
+        </div>
+        <div>
+          <div class="tb-label" style="margin-bottom:6px">Inner scroll, overscroll-behavior: contain</div>
+          <div class="dl-scroll dl-contain" data-testid="dl-scroll-contain"></div>
+        </div>
+        <div>
+          <div class="tb-label" style="margin-bottom:6px">Horizontal carousel</div>
+          <div class="dl-carousel" data-testid="dl-scroll-carousel">
+            <div>Slide 1</div><div>Slide 2</div><div>Slide 3</div><div>Slide 4</div><div>Slide 5</div>
+          </div>
+        </div>
+        <div>
+          <div class="tb-label" style="margin-bottom:6px">Map area, touch-action: none</div>
+          <div class="dl-map" data-testid="dl-scroll-map">Drag here: <span data-testid="dl-map-out" style="margin-left:4px">0, 0</span></div>
+        </div>
+      </div>
+      <p class="tb-hint">Scroll each area to the top, then pull down again. The page must not reload.
+        The journal shows a reload as a new “page loaded” row.</p>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Journal <small>kept in sessionStorage across navigations in this tab</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-row" style="margin-bottom:10px">
+        <button class="tb-btn tb-btn--sm" type="button" data-testid="dl-log-copy">Copy</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-testid="dl-log-clear">Clear</button>
+      </div>
+      <pre class="tb-out dl-log" data-testid="dl-log" role="log" aria-live="polite"></pre>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Environment</h2>
+    <div class="tb-section__body">
+      <p class="tb-hint">WebView token <code>; wv)</code> in the User-Agent:
+        <span class="tb-badge" data-testid="dl-env-badge">?</span></p>
+      <div class="tb-row" style="margin-bottom:10px">
+        <button class="tb-btn tb-btn--sm" type="button" data-testid="dl-env-refresh">Refresh</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-testid="dl-env-copy">Copy</button>
+      </div>
+      <pre class="tb-out" data-testid="dl-env-out"></pre>
+    </div>
+  </section>
+
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var q = function (id) { return document.querySelector('[data-testid="' + id + '"]'); };
+  var DL = window.DL;
+
+  /* ---------- journal ---------- */
+  var logOut = q('dl-log');
+  function rowText(r) { return r.t + '  ' + r.page + '  ' + r.text; }
+  function renderLog() {
+    var rows = DL.readLog(), lines = [];
+    for (var i = 0; i < rows.length; i++) lines.push(rowText(rows[i]));
+    logOut.textContent = lines.length ? lines.join('\n') : '(empty)';
+    logOut.scrollTop = logOut.scrollHeight;
+  }
+  DL.onlog = renderLog;
+  if (!DL.storageOk()) {
+    var note = document.createElement('p');
+    note.className = 'tb-hint';
+    note.setAttribute('data-testid', 'dl-log-memory');
+    note.textContent = 'sessionStorage is off: the journal keeps rows for this document only and loses them on navigation.';
+    logOut.parentNode.insertBefore(note, logOut);
+  }
+
+  function copyText(text, label) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      DL.log(label + (ok ? ' copied' : ' copy failed'));
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { DL.log(label + ' copied'); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+  q('dl-log-copy').addEventListener('click', function () { copyText(JSON.stringify(DL.readLog(), null, 2), 'journal'); });
+  q('dl-log-clear').addEventListener('click', function () { DL.clearLog(); renderLog(); });
+
+  /* ---------- did another app open? ---------- */
+  var hiddenAt = 0, blurAt = 0, lastHide = 0;
+  document.addEventListener('visibilitychange', function () {
+    var now = Date.now();
+    if (document.visibilityState === 'hidden') {
+      hiddenAt = now; lastHide = now;
+      DL.log('page hidden (visibilitychange)');
+    } else if (hiddenAt) {
+      DL.log('page visible again after ' + (now - hiddenAt) + ' ms');
+      hiddenAt = 0;
+    }
+  });
+  window.addEventListener('blur', function () { blurAt = Date.now(); lastHide = blurAt; DL.log('window blur'); });
+  window.addEventListener('focus', function () {
+    if (blurAt) DL.log('window focus after ' + (Date.now() - blurAt) + ' ms');
+    blurAt = 0;
+  });
+  window.addEventListener('pagehide', function (e) { DL.log('pagehide (persisted=' + e.persisted + ')'); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) { DL.log('pageshow from bfcache'); renderLog(); } });
+
+  function watch(label) {
+    var t0 = Date.now();
+    setTimeout(function () {
+      if (lastHide < t0 && document.visibilityState === 'visible') {
+        DL.log('no hide or blur within 2.5 s after ' + label + ' — nothing opened on top');
+      }
+    }, 2500);
+  }
+
+  /* ---------- case tables ---------- */
+  function buildTable(group) {
+    var table = q('dl-table-' + group);
+    var html = '<thead><tr><th>Case</th><th>Expected in Chrome</th><th></th></tr></thead><tbody>';
+    for (var i = 0; i < DL.cases.length; i++) {
+      var c = DL.cases[i];
+      if (c.group !== group) continue;
+      html += '<tr><td><div>' + esc(c.label) + '</div><div class="dl-url">' + esc(DL.urlOf(c)) + '</div></td>' +
+        '<td class="dl-expect">' + esc(c.expect) + '</td>' +
+        '<td><a class="tb-btn tb-btn--sm" data-case="' + c.id + '" data-testid="dl-link-' + c.id + '" href="' +
+        esc(DL.urlOf(c)) + '">Open</a></td></tr>';
+    }
+    table.innerHTML = html + '</tbody>';
+    table.addEventListener('click', function (e) {
+      var a = e.target;
+      while (a && a !== table && !a.getAttribute('data-case')) a = a.parentNode;
+      if (!a || a === table) return;
+      DL.log('tap <a href> ' + a.getAttribute('data-case'));
+      watch(a.getAttribute('data-case'));
+    });
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  buildTable('deeplink');
+  buildTable('blocked');
+  buildTable('error');
+
+  /* ---------- ways to open ---------- */
+  var sel = q('dl-target'), urlOut = q('dl-target-url');
+  var aHref = q('dl-open-a-href'), aBlank = q('dl-open-a-blank');
+  var groupsHtml = '';
+  for (var g in DL.groups) {
+    if (!DL.groups.hasOwnProperty(g) || g === 'internal') continue;
+    groupsHtml += '<optgroup label="' + esc(DL.groups[g]) + '">';
+    for (var i = 0; i < DL.cases.length; i++) {
+      if (DL.cases[i].group === g && !DL.cases[i].noSelect) groupsHtml += '<option value="' + DL.cases[i].id + '">' + esc(DL.cases[i].label) + '</option>';
+    }
+    groupsHtml += '</optgroup>';
+  }
+  sel.innerHTML = groupsHtml;
+  sel.value = 'intent-fallback';
+  function target() { return DL.urlOf(DL.byId(sel.value)); }
+  function syncTarget() {
+    var u = target();
+    urlOut.textContent = u;
+    aHref.href = u;
+    aBlank.href = u;
+  }
+  sel.addEventListener('change', syncTarget);
+  syncTarget();
+  var delaySel = q('dl-delay');
+  function delay() { return parseInt(delaySel.value, 10) || 0; }
+  function activation() {
+    return navigator.userActivation ? (navigator.userActivation.isActive ? 'active' : 'expired') : 'unknown';
+  }
+  function anchorTap(a, label) {
+    a.addEventListener('click', function (e) {
+      if (a.getAttribute('data-dl-synthetic')) { a.removeAttribute('data-dl-synthetic'); return; }
+      var d = delay();
+      DL.log('tap ' + label + ' → ' + sel.value + (d ? ', synthetic click in ' + d / 1000 + ' s' : ''));
+      if (!d) { watch(label); return; }
+      e.preventDefault();
+      setTimeout(function () {
+        DL.log(label + ' synthetic click now (user activation ' + activation() + ')');
+        watch(label);
+        a.setAttribute('data-dl-synthetic', '1');
+        a.click();
+      }, d);
+    });
+  }
+  anchorTap(aHref, '<a href>');
+  anchorTap(aBlank, '<a target=_blank>');
+
+  function redirectUrl(steps, mode) {
+    return './deep-links-redirect.html?case=' + encodeURIComponent(sel.value) + '&steps=' + steps + '&mode=' + mode;
+  }
+
+  var METHODS = {
+    'open': function (u) {
+      var w = window.open(u);
+      DL.log('window.open(url) returned ' + (w ? 'a window' : 'null'));
+    },
+    'open-empty': function (u) {
+      var w = window.open('');
+      if (!w) { DL.log("window.open('') returned null"); return; }
+      try { w.location.href = u; DL.log("window.open('') then location set"); }
+      catch (e) { DL.log("window.open('') then location failed: " + e.name); }
+    },
+    'href': function (u) { location.href = u; },
+    'replace': function (u) { location.replace(u); },
+    'iframe': function (u) { q('dl-open-frame').src = u; },
+    'form-get': function (u) {
+      /* A GET submit to an http(s) action replaces the action's query with the form fields,
+         so the target's query goes into hidden fields. Other schemes navigate to the action as is. */
+      var f = q('dl-open-form');
+      while (f.firstChild) f.removeChild(f.firstChild);
+      var action = u;
+      if (/^https?:/i.test(u)) {
+        var hash = u.indexOf('#'), qs = u.indexOf('?');
+        var end = hash === -1 ? u.length : hash;
+        if (qs !== -1 && qs < end) {
+          action = u.slice(0, qs) + u.slice(end);
+          var pairs = u.slice(qs + 1, end).split('&');
+          for (var k = 0; k < pairs.length; k++) {
+            if (!pairs[k]) continue;
+            var eq = pairs[k].indexOf('='), input = document.createElement('input');
+            input.type = 'hidden';
+            try {
+              input.name = decodeURIComponent((eq === -1 ? pairs[k] : pairs[k].slice(0, eq)).replace(/\+/g, ' '));
+              input.value = eq === -1 ? '' : decodeURIComponent(pairs[k].slice(eq + 1).replace(/\+/g, ' '));
+            } catch (e) { continue; }
+            f.appendChild(input);
+          }
+        }
+      }
+      f.setAttribute('action', action);
+      try { f.submit(); } catch (e) { DL.log('form GET failed: ' + e.name); }
+    },
+    'redirect-js': function () { location.href = redirectUrl(1, 'js'); },
+    'redirect-meta': function () { location.href = redirectUrl(1, 'meta'); },
+    'redirect-3': function () { location.href = redirectUrl(3, 'js'); },
+    'tries-3': function (u) {
+      for (var n = 0; n < 3; n++) {
+        (function (k) {
+          setTimeout(function () { DL.log('try ' + (k + 1) + ' of 3: location.href'); location.href = u; }, k * 800);
+        })(n);
+      }
+    }
+  };
+  var methodButtons = document.querySelectorAll('[data-method]');
+  for (var m = 0; m < methodButtons.length; m++) {
+    methodButtons[m].addEventListener('click', function () {
+      var name = this.getAttribute('data-method'), u = target(), d = delay();
+      if (name.indexOf('redirect') === 0) d = 0;
+      DL.log(name + ' → ' + sel.value + (d ? ', starts in ' + d / 1000 + ' s' : ''));
+      if (!d) { watch(name); METHODS[name](u); return; }
+      setTimeout(function () {
+        DL.log(name + ' now (user activation ' + activation() + ')');
+        watch(name);
+        METHODS[name](u);
+      }, d);
+    });
+  }
+
+  /* ---------- popups ---------- */
+  var opened = [];
+  function track(w) { if (w) opened.push(w); return w; }
+  var POPUPS = {
+    'write': function () {
+      var w = window.open('');
+      if (!w) { DL.log("window.open('') returned null"); return; }
+      w.document.write('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<title>Ad popup</title><body style="font:16px system-ui,sans-serif;padding:24px">' +
+        '<h1>Ad popup</h1><p>Written with document.write into window.open(\'\').</p>' +
+        '<p><button onclick="window.close()">window.close()</button></p></body>');
+      w.document.close();
+      DL.log('ad popup written');
+    },
+    'payment': function () {
+      var w = track(window.open('about:blank', 'dlpayment'));
+      if (!w) { DL.log('about:blank popup returned null'); return; }
+      DL.log('about:blank popup opened, URL follows in 1 s');
+      setTimeout(function () {
+        try { w.location.href = DL.resolve('./deep-links-popup.html?mode=payment'); DL.log('payment URL set'); }
+        catch (e) { DL.log('payment URL failed: ' + e.name); }
+      }, 1000);
+    },
+    'signin': function () {
+      var w = track(window.open('./deep-links-popup.html?mode=signin', 'dlsignin', 'width=420,height=600'));
+      DL.log('sign-in popup ' + (w ? 'opened' : 'returned null'));
+    },
+    'two': function () {
+      var a = track(window.open('./deep-links-popup.html?mode=first', 'dlfirst'));
+      var b = track(window.open('./deep-links-popup.html?mode=second', 'dlsecond'));
+      DL.log('first popup ' + (a ? 'opened' : 'null') + ', second popup ' + (b ? 'opened' : 'null'));
+    },
+    'close-self': function () {
+      window.close();
+      setTimeout(function () { DL.log('window.close() on this page: closed=' + window.closed); }, 300);
+    }
+  };
+  var popupButtons = document.querySelectorAll('[data-popup]');
+  for (var p = 0; p < popupButtons.length; p++) {
+    popupButtons[p].addEventListener('click', function () {
+      var name = this.getAttribute('data-popup');
+      watch('popup ' + name);
+      POPUPS[name]();
+    });
+  }
+  q('dl-popup-blank-opener').addEventListener('click', function () { DL.log('tap target=_blank with opener'); });
+  q('dl-popup-form-post').addEventListener('submit', function () { DL.log('form POST target=_blank'); });
+
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin) { DL.log('message ignored from ' + e.origin); return; }
+    if (!e.data || typeof e.data !== 'object' || String(e.data.type).indexOf('dl-') !== 0) return;
+    var known = false;
+    for (var i = 0; i < opened.length; i++) if (opened[i] === e.source) known = true;
+    if (e.data.type === 'dl-signin' && !(known && /^test-token-\d+$/.test(String(e.data.token)))) {
+      DL.log('sign-in message rejected (unknown window or bad token): ' + JSON.stringify(e.data));
+      return;
+    }
+    DL.log((known ? 'message from popup: ' : 'message from a window not opened by window.open: ') + JSON.stringify(e.data));
+  });
+
+  /* ---------- nested scroll ---------- */
+  function fill(el, prefix) {
+    var html = '';
+    for (var i = 1; i <= 40; i++) html += '<p>' + prefix + ' line ' + i + '</p>';
+    el.innerHTML = html;
+  }
+  fill(q('dl-scroll-inner'), 'Inner');
+  fill(q('dl-scroll-contain'), 'Contained');
+  var map = q('dl-scroll-map'), mapOut = q('dl-map-out'), drag = null;
+  map.addEventListener('pointerdown', function (e) {
+    drag = { x: e.clientX, y: e.clientY };
+    if (map.setPointerCapture) map.setPointerCapture(e.pointerId);
+  });
+  map.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    mapOut.textContent = Math.round(e.clientX - drag.x) + ', ' + Math.round(e.clientY - drag.y);
+  });
+  function endDrag() {
+    if (drag) DL.log('map drag ended at ' + mapOut.textContent);
+    drag = null;
+  }
+  map.addEventListener('pointerup', endDrag);
+  map.addEventListener('pointercancel', function () { DL.log('map pointercancel — the view took the gesture'); drag = null; });
+
+  /* ---------- environment ---------- */
+  try { document.cookie = 'dl_probe=1; path=/; SameSite=Lax'; } catch (e) { /* cookies off */ }
+  function env() {
+    var ua = navigator.userAgent;
+    var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+    var openerState;
+    try { openerState = window.opener ? 'set (' + window.opener.location.href + ')' : 'null'; }
+    catch (e) { openerState = 'set (cross-origin)'; }
+    return {
+      userAgent: ua,
+      webviewToken: /; wv\)/.test(ua),
+      href: location.href,
+      referrer: document.referrer || '(none)',
+      opener: openerState,
+      historyLength: history.length,
+      navigationType: nav.type || 'unknown',
+      cookieEnabled: navigator.cookieEnabled,
+      cookieProbe: document.cookie.indexOf('dl_probe=1') !== -1,
+      viewport: window.innerWidth + ' × ' + window.innerHeight,
+      screen: screen.width + ' × ' + screen.height,
+      devicePixelRatio: window.devicePixelRatio,
+      languages: navigator.languages ? navigator.languages.join(', ') : navigator.language,
+      standalone: !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+    };
+  }
+  function renderEnv() {
+    var e = env();
+    q('dl-env-out').textContent = JSON.stringify(e, null, 2);
+    var badge = q('dl-env-badge');
+    badge.textContent = e.webviewToken ? 'present — Android WebView' : 'absent';
+    badge.className = 'tb-badge ' + (e.webviewToken ? 'tb-badge--ok' : 'tb-badge--warn');
+  }
+  q('dl-env-refresh').addEventListener('click', renderEnv);
+  q('dl-env-copy').addEventListener('click', function () { copyText(JSON.stringify(env(), null, 2), 'environment'); });
+  renderEnv();
+
+  /* ---------- arrival ---------- */
+  var from = DL.param('from');
+  if (from) q('dl-from-out').textContent = from;
+  DL.log('page loaded' + (from ? ' via ' + from : '') +
+    (document.referrer ? ', referrer ' + document.referrer : ''));
+  renderLog();
+
+  document.documentElement.setAttribute('data-page-script', 'ok');
+});
+</script>
+</body>
+</html>

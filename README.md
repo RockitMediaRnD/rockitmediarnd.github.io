@@ -18,6 +18,7 @@ only thing between a test and the browser's native behaviour is the markup itsel
 | [Camera & microphone](pages/camera.html) | `capture` attribute, `getUserMedia`, device enumeration and switching, canvas snapshots, audio level meter, `getDisplayMedia`, `MediaRecorder` |
 | [Audio, video & graphics](pages/media.html) | `<video>` with captions, PiP, fullscreen, rates, autoplay-policy probes, `<audio>`, Web Audio + visualiser, Media Session, PNG/JPEG/AVIF/HEIC/`<picture>`/`srcset`/lazy images, canvas 2D, WebGL |
 | [Navigation & history](pages/navigation.html) | Links (`_blank`, `noopener`, downloads, `mailto:`/`tel:`/custom schemes), fragments and `:target`, History API, hash and history routers, `window.open`, `postMessage`, `beforeunload`, six kinds of iframe |
+| [Deep links & app handoff](pages/deep-links.html) | `intent:` (fallback, Chrome, Play, Settings, `component=`), `market:`, App Links, app schemes, blocked schemes (`file:`, `content:`, `chrome:`, `data:`), every way to open a target with and without a user gesture, ad/payment/sign-in popups, DNS/TLS/cleartext/timeout errors, nested scroll vs pull-to-refresh, a journal that shows when another app opened |
 | [Multi-page flow](pages/nav-step-1.html) | Three real documents for back/forward, bfcache (`pageshow.persisted`), scroll and form-state restoration |
 | [Navigation UI](pages/navigation-ui.html) | Navbar, drawer, mega menu, breadcrumbs, ARIA tabs, `<details>` accordion (incl. exclusive `name`), pagination, infinite scroll, a 100 000-row virtualised list, sticky headers |
 | [Overlays & dialogs](pages/overlays.html) | `<dialog>` modal/non-modal/nested/scrollable, `alert`/`confirm`/`prompt`, Popover API, tooltips, toasts, custom context menu, bottom sheet, lightbox, focus trap |
@@ -82,6 +83,7 @@ assets/js/nav-data.js the page registry — header, sidebar, prev/next and the i
 assets/js/testbed.js  the shell: chrome, event log, window.__testbed
 assets/js/features.js the feature-detection table
 assets/js/worker.js   worker used by the Storage page
+assets/js/deep-link-cases.js case catalog and journal for the deep links page and its redirect/popup helpers
 assets/media/         locally generated samples: PNG/JPEG/AVIF/HEIC, MP4, WAV, M4A, VTT, PDF, CSV, JSON, TXT
 pages/                one document per topic
 ad-lands/             standalone OrbitTap ad landings and final pages (see ad-lands/README.md);
@@ -98,6 +100,9 @@ Some things fail on purpose, because a testbed should include the unhappy paths:
 - `pages/media.html` requests a missing image (404) and a HEIC image most engines cannot decode.
 - `pages/navigation.html` links to a non-existent page and frames a cross-origin site that refuses framing.
 - `pages/a11y.html` contains an unlabelled input and an icon-only button with no accessible name.
+- `pages/deep-links.html` links to hosts that fail on purpose: `does-not-exist.invalid` (DNS), `neverssl.com` (cleartext
+  HTTP), `expired.`, `self-signed.` and `wrong.host.badssl.com` (TLS), `10.255.255.1` (timeout), and a missing page.
+  Its form POST gets 405 from the static host.
 - `pages/storage.html` opens a WebSocket that a static host cannot serve, and POSTs where only GET is allowed.
 
 ## Conventions
