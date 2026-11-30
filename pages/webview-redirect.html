@@ -19,16 +19,18 @@
    ?case=<id from webview-cases.js>&steps=1..5&mode=js|meta[&n=<current step>]
    Only catalog ids are accepted, so this page can never send a visitor to an arbitrary URL. */
 (function () {
-  function param(name) {
-    var m = new RegExp('[?&]' + name + '=([^&#]*)').exec(location.search);
-    return m ? decodeURIComponent(m[1]) : '';
-  }
-  var c = window.WV && WV.byId(param('case'));
+  if (!window.WV) return;
+  var param = WV.param;
+  var c = WV.byId(param('case'));
   var steps = parseInt(param('steps'), 10);
   var n = parseInt(param('n'), 10) || 1;
   var mode = param('mode') === 'meta' ? 'meta' : 'js';
   var state = window.__wvRedirect = { ok: false, step: n, steps: steps, mode: mode, next: '' };
 
+  if (c && c.noRedirect) {
+    state.error = 'The case "' + c.id + '" runs script or a data URL, so this helper does not redirect to it.';
+    return;
+  }
   if (!c || isNaN(steps) || steps < 1 || steps > 5 || n < 1 || n > steps) {
     state.error = 'Unknown case or bad step count. Nothing to redirect to.';
     return;

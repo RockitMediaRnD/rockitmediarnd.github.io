@@ -39,7 +39,7 @@
       expect: 'Opens the Play Store app, or the Play web page.' },
     { id: 'tme-https', group: 'deeplink', label: 'https://t.me (App Link)',
       url: 'https://t.me/telegram',
-      expect: 'Opens Telegram if installed, else the t.me web page.' },
+      expect: 'Opens Telegram if installed and “Open supported links” is on, else the t.me web page.' },
     { id: 'tg', group: 'deeplink', label: 'tg:',
       url: 'tg://resolve?domain=telegram',
       expect: 'Opens Telegram if installed, else nothing.' },
@@ -82,10 +82,10 @@
       url: 'chrome://version',
       expect: 'Blocked. Web content cannot open chrome:// pages.' },
     { id: 'javascript', group: 'blocked', label: 'javascript:',
-      url: "javascript:alert('javascript: URL ran in ' + document.domain)",
+      url: "javascript:alert('javascript: URL ran in ' + document.domain)", noRedirect: true,
       expect: 'Runs only inside this page. Nothing opens outside.' },
     { id: 'data-html', group: 'blocked', label: 'data:text/html (top level)',
-      url: 'data:text/html,%3Ch1%3Edata%3A%20URL%20loaded%20at%20top%20level%3C%2Fh1%3E',
+      url: 'data:text/html,%3Ch1%3Edata%3A%20URL%20loaded%20at%20top%20level%3C%2Fh1%3E', noRedirect: true,
       expect: 'Blocked as a top-level navigation.' },
     { id: 'about-blank', group: 'blocked', label: 'about:blank',
       url: 'about:blank',
@@ -115,7 +115,7 @@
       expect: 'The site 404 page.' },
     { id: 'err-chain', group: 'error', label: 'Chain of 3 client redirects, back here',
       url: './webview-redirect.html?case=home&steps=3&mode=js',
-      expect: '3 short redirect pages, then this page with ?from=redirect-chain.' },
+      expect: '3 short redirect pages, then this page with ?from=redirect-chain.', noSelect: true },
 
     /* ---------- internal target, used by the redirect chain ---------- */
     { id: 'home', group: 'internal', label: 'This page (end of the redirect chain)',
@@ -147,8 +147,10 @@
     return u.indexOf('./') === 0 ? resolve(u) : u;
   }
 
-  /* Journal shared by every document in the same tab: it lives in sessionStorage, so rows written
-     before a navigation (and by the redirect helper) are still there when the user comes back. */
+  /* Journal shared by the documents of one tab: it lives in sessionStorage, so rows written before a
+     navigation (and by the redirect helper) are still there when the user comes back. A popup gets
+     only a copy (window.open) or an empty store (target=_blank), so popups report through postMessage.
+     If storage is off, rows stay in memory for the current document only. */
   var LOG_KEY = 'wv-journal';
   var LOG_MAX = 300;
 
@@ -157,8 +159,15 @@
     return p(d.getHours(), 2) + ':' + p(d.getMinutes(), 2) + ':' + p(d.getSeconds(), 2) + '.' + p(d.getMilliseconds(), 3);
   }
 
+  var memory = [];
+  var storageOk = (function () {
+    try { sessionStorage.setItem(LOG_KEY + '-probe', '1'); sessionStorage.removeItem(LOG_KEY + '-probe'); return true; }
+    catch (e) { return false; }
+  })();
+
   function readLog() {
-    try { return JSON.parse(sessionStorage.getItem(LOG_KEY) || '[]'); } catch (e) { return []; }
+    if (!storageOk) return memory.slice();
+    try { return JSON.parse(sessionStorage.getItem(LOG_KEY) || '[]'); } catch (e) { return memory.slice(); }
   }
 
   function log(text) {
@@ -166,7 +175,10 @@
     var row = { t: stamp(new Date()), page: (location.pathname.split('/').pop() || 'index.html'), text: String(text) };
     rows.push(row);
     if (rows.length > LOG_MAX) rows = rows.slice(rows.length - LOG_MAX);
-    try { sessionStorage.setItem(LOG_KEY, JSON.stringify(rows)); } catch (e) { /* storage off: keep going */ }
+    memory = rows;
+    if (storageOk) {
+      try { sessionStorage.setItem(LOG_KEY, JSON.stringify(rows)); } catch (e) { storageOk = false; }
+    }
     if (window.__testbed && window.__testbed.log) {
       try { window.__testbed.log('webview', row.text); } catch (e2) { /* shell not ready */ }
     }
@@ -175,7 +187,15 @@
   }
 
   function clearLog() {
+    memory = [];
     try { sessionStorage.removeItem(LOG_KEY); } catch (e) { /* ignore */ }
+  }
+
+  /* decodeURIComponent throws on a malformed escape; treat that as an empty value. */
+  function param(name) {
+    var m = new RegExp('[?&]' + name + '=([^&#]*)').exec(location.search);
+    if (!m) return '';
+    try { return decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { return ''; }
   }
 
   var WV = window.WV = {
@@ -187,6 +207,8 @@
     log: log,
     readLog: readLog,
     clearLog: clearLog,
+    storageOk: function () { return storageOk; },
+    param: param,
     stamp: stamp,
     onlog: null
   };

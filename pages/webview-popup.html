@@ -26,7 +26,8 @@
 <pre data-testid="wvp-out"></pre>
 <p><a href="./webview.html" data-testid="wvp-back">Open WebView &amp; deep links here</a></p>
 <script>
-/* Popup helper for pages/webview.html. ?mode=signin|payment|opener|first|second|post */
+/* Popup helper for pages/webview.html. ?mode=signin|payment|opener|relopener|first|second|post
+   A popup does not share the opener's sessionStorage journal, so it reports to the opener with postMessage. */
 (function () {
   var q = function (id) { return document.querySelector('[data-testid="' + id + '"]'); };
   var m = /[?&]mode=([a-z]+)/.exec(location.search);
@@ -34,7 +35,8 @@
   var TEXT = {
     signin: ['Sign in', 'A fake sign-in. The button sends a token to the opener with postMessage, then closes this window.'],
     payment: ['Payment', 'This window opened as about:blank and got its URL 1 s later, like a payment popup.'],
-    opener: ['target="_blank" with opener', 'Opened by a link without rel=noopener, so window.opener should be set.'],
+    opener: ['target="_blank", no rel', 'Chrome 88+ and WebView 88+ imply noopener for target="_blank", so window.opener should be null.'],
+    relopener: ['target="_blank" rel="opener"', 'rel="opener" keeps the opener, so window.opener should be set.'],
     first: ['First popup', 'The first of two window.open calls from one tap.'],
     second: ['Second popup', 'The second of two window.open calls from one tap. Browsers usually block it.'],
     post: ['Form POST', 'A static host answers POST with 405, so this text appears only on a server that accepts POST.'],
@@ -79,6 +81,9 @@
   q('wvp-close').addEventListener('click', closeAndReport);
 
   if (window.WV) WV.log('popup page loaded: ' + mode + ', opener ' + (window.opener ? 'set' : 'null'));
+  if (window.opener) {
+    try { window.opener.postMessage({ type: 'wv-popup-loaded', mode: mode }, location.origin); } catch (e) { /* cross-origin opener */ }
+  }
   document.documentElement.setAttribute('data-page-script', 'ok');
 })();
 </script>
