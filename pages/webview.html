@@ -98,8 +98,9 @@
       <iframe class="wv-frame" style="margin-top:12px" title="Frame for the iframe src case" data-testid="wv-open-frame"></iframe>
       <form method="get" target="_self" data-testid="wv-open-form" style="display:none"></form>
       <p class="tb-hint">Chrome blocks external apps without a recent user gesture. Run each method twice, once per
-        “When the method starts” value. Chrome can carry the tap's gesture through a client redirect, so the redirect
-        row is not a pure no-gesture case. The redirect helper does not run the <code>javascript:</code> and
+        “When the method starts” value. The redirect row ignores that value. Chrome can carry the tap's gesture through a client redirect, so the redirect
+        row is not a pure no-gesture case. In Chrome 133, <code>window.open('')</code> then <code>location</code> opens a
+        blank tab and no app, even on a tap. The redirect helper does not run the <code>javascript:</code> and
         <code>data:</code> cases.</p>
       <p class="tb-hint">window.open and the frame keep a link to this page on purpose (no <code>noopener</code>, no
         <code>sandbox</code>), because ads and payment pages run that way. Do not open the plain-HTTP case on an untrusted network.</p>
@@ -114,7 +115,7 @@
         <button class="tb-btn tb-btn--sm" type="button" data-popup="payment" data-testid="wv-popup-payment">about:blank, URL after 1 s (payment)</button>
         <button class="tb-btn tb-btn--sm" type="button" data-popup="signin" data-testid="wv-popup-signin">Sign-in popup (postMessage + close)</button>
         <button class="tb-btn tb-btn--sm" type="button" data-popup="two" data-testid="wv-popup-two">2 × window.open in 1 tap</button>
-        <button class="tb-btn tb-btn--sm" type="button" data-popup="close-self" data-testid="wv-popup-close-self">window.close() on this page</button>
+        <button class="tb-btn tb-btn--sm" type="button" data-popup="close-self" data-testid="wv-popup-close-self">window.close() on this page (closes the tab if its history has 1 entry)</button>
         <a class="tb-btn tb-btn--sm" href="./webview-popup.html?mode=opener" target="_blank" data-testid="wv-popup-blank-opener">target="_blank", no rel (opener: null)</a>
         <a class="tb-btn tb-btn--sm" href="./webview-popup.html?mode=relopener" target="_blank" rel="opener" data-testid="wv-popup-blank-relopener">target="_blank" rel="opener" (opener: set)</a>
       </div>
@@ -460,7 +461,7 @@ document.addEventListener('DOMContentLoaded', function () {
       WV.log('sign-in message rejected (unknown window or bad token): ' + JSON.stringify(e.data));
       return;
     }
-    WV.log((known ? 'message from popup: ' : 'message from a window this page did not open: ') + JSON.stringify(e.data));
+    WV.log((known ? 'message from popup: ' : 'message from a window not opened by window.open: ') + JSON.stringify(e.data));
   });
 
   /* ---------- nested scroll ---------- */
