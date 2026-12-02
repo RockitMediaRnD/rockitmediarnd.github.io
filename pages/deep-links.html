@@ -12,6 +12,8 @@
 <style>
   .dl-url { font-family: var(--mono); font-size: 12px; word-break: break-all; color: var(--fg-muted); }
   .dl-expect { font-size: 13px; color: var(--fg-muted); }
+  .dl-expect-app { margin-top: 4px; }
+  .dl-expect-app b { font-weight: 600; color: var(--fg); }
   .dl-table td:last-child { white-space: nowrap; }
   @media (max-width: 640px) {
     .dl-table thead { display: none; }
@@ -51,6 +53,79 @@
     <h2>Deep links <small>plain &lt;a href&gt;, one tap each</small></h2>
     <div class="tb-section__body">
       <div class="tb-table-wrap"><table class="tb-table dl-table" data-testid="dl-table-deeplink"></table></div>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>App or store <small>payment popups, OneLink without a tap</small></h2>
+    <div class="tb-section__body">
+      <p class="tb-note">“App WebView” is an app that sends a link nobody handles to the store. The payment scheme
+        <code>testbedpay://</code> and the OneLink scheme <code>testbed-store://</code> belong to no real app, so they test the “app not installed” path.</p>
+      <div class="tb-table-wrap"><table class="tb-table dl-table" data-testid="dl-store-table">
+        <thead><tr><th>Case</th><th>Expected</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><div>1. Payment through an app: <code>window.open(scheme)</code></div><div class="dl-url" data-testid="dl-store-pay-url"></div></td>
+            <td class="dl-expect">Chrome: the app opens; without the app, nothing, and the new tab closes.
+              <div class="dl-expect-app"><b>App WebView:</b> the app opens and the popup closes; without the app the popup closes and <code>market://search?q=testbedpay</code> opens.</div></td>
+            <td><button class="tb-btn tb-btn--sm" type="button" data-store="pay-open" data-testid="dl-store-pay-open">Open</button></td></tr>
+          <tr><td><div>2a. <code>window.open('')</code>, then <code>location</code></div></td>
+            <td class="dl-expect">As case 1.<div class="dl-expect-app"><b>App WebView:</b> as case 1.</div></td>
+            <td><button class="tb-btn tb-btn--sm" type="button" data-store="pay-empty" data-testid="dl-store-pay-empty">Open</button></td></tr>
+          <tr><td><div>2b. <code>about:blank</code>, <code>location</code> after 300 ms</div></td>
+            <td class="dl-expect">As case 1.<div class="dl-expect-app"><b>App WebView:</b> as case 1.</div></td>
+            <td><button class="tb-btn tb-btn--sm" type="button" data-store="pay-blank-300" data-testid="dl-store-pay-blank-300">Open</button></td></tr>
+          <tr><td><div>3. OneLink page, no tap: app scheme in an iframe, then <code>market://details</code> after 1 s if the page is still visible</div></td>
+            <td class="dl-expect">Chrome: the app opens; without the app, Google Play.
+              <div class="dl-expect-app"><b>App WebView:</b> the same. The failed app try must not take away the right to open the store without a tap.</div></td>
+            <td><a class="tb-btn tb-btn--sm" href="./deep-links-redirect.html?mode=onelink&amp;case=onelink-missing" data-testid="dl-store-onelink-missing">App missing</a>
+              <a class="tb-btn tb-btn--sm" href="./deep-links-redirect.html?mode=onelink&amp;case=onelink-telegram" data-testid="dl-store-onelink-telegram">Telegram</a></td></tr>
+          <tr><td><div>4, 5. <code>intent:</code> with a package and no fallback, unknown scheme</div></td>
+            <td class="dl-expect">See the rows “intent: without fallback” and “Unknown scheme” in Deep links above.</td>
+            <td></td></tr>
+          <tr><td><div>6. Popup with a scheme 6 s after the tap, no gesture</div></td>
+            <td class="dl-expect">Chrome: <code>window.open</code> returns <code>null</code>.
+              <div class="dl-expect-app"><b>App WebView:</b> the popup closes, the store does not open.</div></td>
+            <td><button class="tb-btn tb-btn--sm" type="button" data-store="pay-open-6s" data-testid="dl-store-pay-open-6s">Open in 6 s</button></td></tr>
+          <tr><td><div>7. Popup page, then <code>tel:</code> from the popup (regression)</div></td>
+            <td class="dl-expect">Chrome: the dialer opens, the popup stays.<div class="dl-expect-app"><b>App WebView:</b> the same.</div></td>
+            <td><button class="tb-btn tb-btn--sm" type="button" data-store="popup-tel" data-testid="dl-store-popup-tel">Open popup</button></td></tr>
+        </tbody>
+      </table></div>
+      <p class="tb-hint">Run case 3 from a link, not from a button with a timer: Chrome treats a timer within 5 s of a tap as a tap,
+        and the no-tap path does not run. The journal records what opened, whether this page was hidden, and <code>w.closed</code> 1 s and 3 s after the popup opened.</p>
+    </div>
+  </section>
+
+  <section class="tb-section">
+    <h2>Downloads <small>a small file on this site, not a real Android package</small></h2>
+    <div class="tb-section__body">
+      <div class="tb-table-wrap"><table class="tb-table dl-table" data-testid="dl-file-table">
+        <thead><tr><th>Case</th><th>Expected</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><div>9. Link to an .apk file: direct, and through a redirect page</div><div class="dl-url">../assets/media/testbed-sample.apk</div></td>
+            <td class="dl-expect">Chrome: the file is in Downloads.<div class="dl-expect-app"><b>App WebView:</b> the browser (Chrome Downloads) downloads the file.</div></td>
+            <td><a class="tb-btn tb-btn--sm" href="../assets/media/testbed-sample.apk" data-dlfile="direct" data-testid="dl-file-direct">Direct</a>
+              <a class="tb-btn tb-btn--sm" href="./deep-links-redirect.html?case=file-apk&amp;steps=1&amp;mode=js" data-dlfile="redirect" data-testid="dl-file-redirect">Redirect</a></td></tr>
+          <tr><td><div>10. The same link with <code>target="_blank"</code></div></td>
+            <td class="dl-expect">Chrome: the file is in Downloads.<div class="dl-expect-app"><b>App WebView:</b> the popup closes, the browser downloads the file.</div></td>
+            <td><a class="tb-btn tb-btn--sm" href="../assets/media/testbed-sample.apk" target="_blank" data-dlfile="blank" data-testid="dl-file-blank">New window</a></td></tr>
+          <tr><td><div>11. 2 links with <code>download</code>: tap both</div></td>
+            <td class="dl-expect">Chrome: 2 files.<div class="dl-expect-app"><b>App WebView:</b> the browser downloads both.</div></td>
+            <td><a class="tb-btn tb-btn--sm" href="../assets/media/testbed-sample.apk" download="testbed-sample-1.apk" data-dlfile="download-1" data-testid="dl-file-download-1">File 1</a>
+              <a class="tb-btn tb-btn--sm" href="../assets/media/testbed-sample.apk" download="testbed-sample-2.apk" data-dlfile="download-2" data-testid="dl-file-download-2">File 2</a></td></tr>
+          <tr><td><div>12. No tap: 6 s after the button, 2 × <code>a.click()</code> 2 s apart</div></td>
+            <td class="dl-expect">Chrome: a prompt for multiple downloads, or 2 files.<div class="dl-expect-app"><b>App WebView:</b> the browser downloads the first file, the second is ignored.</div></td>
+            <td><button class="tb-btn tb-btn--sm" type="button" data-testid="dl-file-auto-2">Start in 6 s</button></td></tr>
+          <tr><td><div>13. A file made in JavaScript: <code>blob:</code> and <code>data:</code> CSV</div></td>
+            <td class="dl-expect">Chrome: the file is in Downloads.<div class="dl-expect-app"><b>App WebView:</b> no download (a known limit: the browser cannot read these URLs), a warning in Logcat.</div></td>
+            <td><a class="tb-btn tb-btn--sm" href="#" download="testbed-blob.csv" data-dlfile="blob" data-testid="dl-file-blob">blob:</a>
+              <a class="tb-btn tb-btn--sm" download="testbed-data.csv" data-dlfile="data" data-testid="dl-file-data"
+                href="data:text/csv;charset=utf-8,case%2Cmade%20by%0Adata%2Cdata%20URL%0A">data:</a></td></tr>
+          <tr><td><div>14. A file as the answer to a POST</div></td>
+            <td class="dl-expect">Chrome: the file is in Downloads.<div class="dl-expect-app"><b>App WebView:</b> no download (a known limit).</div></td>
+            <td class="dl-expect">Not on this site: a static host answers POST with 405, and no data leaves this site. Use a server you control.</td></tr>
+        </tbody>
+      </table></div>
     </div>
   </section>
 
@@ -267,7 +342,8 @@ document.addEventListener('DOMContentLoaded', function () {
       var c = DL.cases[i];
       if (c.group !== group) continue;
       html += '<tr><td><div>' + esc(c.label) + '</div><div class="dl-url">' + esc(DL.urlOf(c)) + '</div></td>' +
-        '<td class="dl-expect">' + esc(c.expect) + '</td>' +
+        '<td class="dl-expect">' + esc(c.expect) +
+        (c.expectApp ? '<div class="dl-expect-app"><b>App WebView:</b> ' + esc(c.expectApp) + '</div>' : '') + '</td>' +
         '<td><a class="tb-btn tb-btn--sm" data-case="' + c.id + '" data-testid="dl-link-' + c.id + '" href="' +
         esc(DL.urlOf(c)) + '">Open</a></td></tr>';
     }
@@ -462,6 +538,87 @@ document.addEventListener('DOMContentLoaded', function () {
       return;
     }
     DL.log((known ? 'message from popup: ' : 'message from a window not opened by window.open: ') + JSON.stringify(e.data));
+  });
+
+  /* ---------- app or store ---------- */
+  q('dl-store-pay-url').textContent = DL.PAY_URL;
+  function watchPopup(w, label) {
+    if (!w) return;
+    setTimeout(function () { DL.log(label + ': w.closed after 1 s = ' + w.closed); }, 1000);
+    setTimeout(function () { DL.log(label + ': w.closed after 3 s = ' + w.closed); }, 3000);
+  }
+  function payOpen(label) {
+    var w = track(window.open(DL.PAY_URL));
+    DL.log(label + ': window.open(scheme) returned ' + (w ? 'a window' : 'null') + ' (user activation ' + activation() + ')');
+    watchPopup(w, label);
+  }
+  var STORE = {
+    'pay-open': function () { payOpen('case 1'); },
+    'pay-empty': function () {
+      var w = track(window.open(''));
+      if (!w) { DL.log("case 2a: window.open('') returned null"); return; }
+      try { w.location.href = DL.PAY_URL; DL.log("case 2a: window.open('') then location set"); }
+      catch (e) { DL.log('case 2a: location failed: ' + e.name); }
+      watchPopup(w, 'case 2a');
+    },
+    'pay-blank-300': function () {
+      var w = track(window.open('about:blank', 'dlpay'));
+      if (!w) { DL.log('case 2b: about:blank popup returned null'); return; }
+      DL.log('case 2b: about:blank popup opened, scheme follows in 300 ms');
+      setTimeout(function () {
+        try { w.location.href = DL.PAY_URL; DL.log('case 2b: location set'); }
+        catch (e) { DL.log('case 2b: location failed: ' + e.name); }
+        watchPopup(w, 'case 2b');
+      }, 300);
+    },
+    'pay-open-6s': function () {
+      DL.log('case 6: window.open(scheme) starts in 6 s');
+      setTimeout(function () { watch('case 6'); payOpen('case 6'); }, 6000);
+    },
+    'popup-tel': function () {
+      var w = track(window.open('./deep-links-popup.html?mode=tel', 'dltel'));
+      DL.log('case 7: tel popup ' + (w ? 'opened' : 'returned null'));
+      watchPopup(w, 'case 7');
+    }
+  };
+  var storeButtons = document.querySelectorAll('[data-store]');
+  for (var sb = 0; sb < storeButtons.length; sb++) {
+    storeButtons[sb].addEventListener('click', function () {
+      var name = this.getAttribute('data-store');
+      DL.log('tap ' + name);
+      if (name !== 'pay-open-6s') watch(name);
+      STORE[name]();
+    });
+  }
+  q('dl-store-onelink-missing').addEventListener('click', function () { DL.log('tap OneLink link: app missing'); });
+  q('dl-store-onelink-telegram').addEventListener('click', function () { DL.log('tap OneLink link: Telegram'); });
+
+  /* ---------- downloads ---------- */
+  try {
+    q('dl-file-blob').href = URL.createObjectURL(new Blob(['case,made by\nblob,URL.createObjectURL\n'], { type: 'text/csv' }));
+  } catch (e) { DL.log('blob: URL not supported: ' + e.name); }
+  var fileLinks = document.querySelectorAll('[data-dlfile]');
+  for (var fl = 0; fl < fileLinks.length; fl++) {
+    fileLinks[fl].addEventListener('click', function () {
+      DL.log('tap download link ' + this.getAttribute('data-dlfile'));
+      watch('download ' + this.getAttribute('data-dlfile'));
+    });
+  }
+  q('dl-file-auto-2').addEventListener('click', function () {
+    DL.log('case 12: 2 downloads start in 6 s, 2 s apart');
+    for (var n = 0; n < 2; n++) {
+      (function (k) {
+        setTimeout(function () {
+          var a = document.createElement('a');
+          a.href = '../assets/media/testbed-sample.apk';
+          a.download = 'testbed-auto-' + (k + 1) + '.apk';
+          document.body.appendChild(a);
+          DL.log('case 12: a.click() ' + (k + 1) + ' of 2 (user activation ' + activation() + ')');
+          a.click();
+          a.parentNode.removeChild(a);
+        }, 6000 + k * 2000);
+      })(n);
+    }
   });
 
   /* ---------- nested scroll ---------- */

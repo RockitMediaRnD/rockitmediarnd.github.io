@@ -4,6 +4,9 @@
    free of absolute links to itself. ES5, no dependencies. */
 (function () {
   var NOT_INSTALLED = 'com.rockitmedia.testbed.notinstalled';
+  /* Neutral schemes that no real app registers: a payment app and an app behind a OneLink page. */
+  var PAY_URL = 'testbedpay://bank.example/qr/TEST';
+  var STORE_APP_URL = 'testbed-store://open';
 
   var CASES = [
     /* ---------- deep links ---------- */
@@ -15,7 +18,8 @@
       expect: 'Opens the fallback: this page again, with ?from=intent-fallback.' },
     { id: 'intent-nofallback', group: 'deeplink', label: 'intent: without fallback (app not installed)',
       url: 'intent://open/#Intent;scheme=testbeddl;package=' + NOT_INSTALLED + ';end',
-      expect: 'Opens Google Play on the (missing) package.' },
+      expect: 'Opens Google Play on the (missing) package.',
+      expectApp: 'Opens market://details?id=' + NOT_INSTALLED + '.' },
     { id: 'intent-noapp', group: 'deeplink', label: 'intent: no package, nobody handles the scheme',
       url: 'intent://open/#Intent;scheme=testbeddl;end',
       expect: 'Nothing happens. The page stays.' },
@@ -69,7 +73,12 @@
       expect: 'Opens the SMS app with the text.' },
     { id: 'unknown', group: 'deeplink', label: 'Unknown scheme',
       url: 'testbed-dl-unknown://open',
-      expect: 'Nothing happens. The page stays.' },
+      expect: 'Nothing happens. The page stays.',
+      expectApp: 'Opens market://search?q=testbed-dl-unknown.' },
+    { id: 'pay-app', group: 'deeplink', label: 'Payment app scheme (app not installed)',
+      url: PAY_URL,
+      expect: 'Opens the app if installed, else nothing.',
+      expectApp: 'Opens the app if installed, else market://search?q=testbedpay.' },
 
     /* ---------- schemes that must not leave or load ---------- */
     { id: 'file', group: 'blocked', label: 'file:///sdcard/…',
@@ -117,6 +126,21 @@
       url: './deep-links-redirect.html?case=home&steps=3&mode=js',
       expect: '3 short redirect pages, then this page with ?from=redirect-chain.', noSelect: true },
 
+    /* ---------- files ---------- */
+    { id: 'file-apk', group: 'download', label: 'Small .apk file on this site (not a real package)',
+      url: './../assets/media/testbed-sample.apk',
+      expect: 'Chrome downloads the file to Downloads.' },
+
+    /* ---------- OneLink pages: deep-links-redirect.html?mode=onelink&case=<id> ---------- */
+    { id: 'onelink-missing', group: 'onelink', label: 'OneLink: app not installed',
+      onelink: { app: STORE_APP_URL, pkg: NOT_INSTALLED },
+      url: './deep-links-redirect.html?mode=onelink&case=onelink-missing',
+      expect: 'Opens Google Play on the (missing) package.' },
+    { id: 'onelink-telegram', group: 'onelink', label: 'OneLink: Telegram (installed or not)',
+      onelink: { app: 'tg://resolve?domain=telegram', pkg: 'org.telegram.messenger' },
+      url: './deep-links-redirect.html?mode=onelink&case=onelink-telegram',
+      expect: 'Opens Telegram if installed, else Google Play on Telegram.' },
+
     /* ---------- internal target, used by the redirect chain ---------- */
     { id: 'home', group: 'internal', label: 'This page (end of the redirect chain)',
       url: './deep-links.html?from=redirect-chain',
@@ -127,6 +151,7 @@
     deeplink: 'Deep links',
     blocked: 'Schemes that must not open',
     error: 'Load errors',
+    download: 'Files',
     internal: 'Internal'
   };
 
@@ -200,6 +225,7 @@
 
   var DL = window.DL = {
     cases: CASES,
+    PAY_URL: PAY_URL,
     groups: GROUPS,
     byId: byId,
     urlOf: urlOf,
