@@ -114,7 +114,7 @@
             <td><a class="tb-btn tb-btn--sm" href="../assets/media/testbed-sample.apk" download="testbed-sample-1.apk" data-dlfile="download-1" data-testid="dl-file-download-1">File 1</a>
               <a class="tb-btn tb-btn--sm" href="../assets/media/testbed-sample.apk" download="testbed-sample-2.apk" data-dlfile="download-2" data-testid="dl-file-download-2">File 2</a></td></tr>
           <tr><td><div>12. No tap: 6 s after the button, 2 × <code>a.click()</code> 2 s apart</div></td>
-            <td class="dl-expect">Chrome: a prompt for multiple downloads, or 2 files.<div class="dl-expect-app"><b>App WebView:</b> the browser downloads the first file, the second is ignored.</div></td>
+            <td class="dl-expect">Chrome: the harmful-file warning for each file, a prompt for multiple downloads, or 2 files.<div class="dl-expect-app"><b>App WebView:</b> the browser downloads the first file, the second is ignored.</div></td>
             <td><button class="tb-btn tb-btn--sm" type="button" data-testid="dl-file-auto-2">Start in 6 s</button></td></tr>
           <tr><td><div>13. A file made in JavaScript: <code>blob:</code> and <code>data:</code> CSV</div></td>
             <td class="dl-expect">Chrome: the file is in Downloads.<div class="dl-expect-app"><b>App WebView:</b> no download (a known limit: the browser cannot read these URLs), a warning in Logcat.</div></td>
