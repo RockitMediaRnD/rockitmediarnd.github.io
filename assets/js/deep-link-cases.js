@@ -71,10 +71,14 @@
     { id: 'sms', group: 'deeplink', label: 'sms:',
       url: 'sms:+380440000000?body=Testbed',
       expect: 'Opens the SMS app with the text.' },
-    { id: 'unknown', group: 'deeplink', label: 'Unknown scheme',
+    { id: 'unknown', group: 'deeplink', label: 'Unknown scheme with a hyphen',
       url: 'testbed-dl-unknown://open',
       expect: 'Nothing happens. The page stays.',
-      expectApp: 'Opens market://search?q=testbed-dl-unknown.' },
+      expectApp: 'Nothing happens: a scheme with a hyphen gets no store link.' },
+    { id: 'unknown-plain', group: 'deeplink', label: 'Unknown scheme, letters only',
+      url: 'testbedunknown://open',
+      expect: 'Nothing happens. The page stays.',
+      expectApp: 'Opens market://search?q=testbedunknown.' },
     { id: 'pay-app', group: 'deeplink', label: 'Payment app scheme (app not installed)',
       url: PAY_URL,
       expect: 'Opens the app if installed, else nothing.',
@@ -129,7 +133,7 @@
     /* ---------- files ---------- */
     { id: 'file-apk', group: 'download', label: 'Small .apk file on this site (not a real package)',
       url: './../assets/media/testbed-sample.apk',
-      expect: 'Chrome shows a harmful-file warning, then downloads the file to Downloads.' },
+      expect: 'Chrome downloads the file to Downloads. Chrome can first warn that the file can harm the device.' },
 
     /* ---------- OneLink pages: deep-links-redirect.html?mode=onelink&case=<id> ---------- */
     { id: 'onelink-missing', group: 'onelink', label: 'OneLink: app not installed',
