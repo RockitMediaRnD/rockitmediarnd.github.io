@@ -10,18 +10,57 @@
   body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
          gap: 12px; padding: 24px; text-align: center; font: 15px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
          color: #333; background: #fff; }
-  code { font-size: 12px; word-break: break-all; color: #666; }
+  code { font-size: 12px; word-break: break-all; white-space: pre-wrap; color: #666; }
   .err { color: #b00020; }
 </style>
 <script src="../assets/js/deep-link-cases.js"></script>
 <script>
 /* Client-side redirect helper for pages/deep-links.html.
    ?case=<id from deep-link-cases.js>&steps=1..5&mode=js|meta[&n=<current step>]
+   ?case=<onelink id>&mode=onelink — a OneLink-style page: without a tap it tries the app scheme in an
+   iframe, then after 1 s, if the page is still visible, opens the store (market://details?id=<package>).
    Only catalog ids are accepted, so this page can never send a visitor to an arbitrary URL. */
 (function () {
   if (!window.DL) return;
   var param = DL.param;
   var c = DL.byId(param('case'));
+
+  if (param('mode') === 'onelink') {
+    var ol = window.__dlRedirect = { ok: false, onelink: true, next: '' };
+    if (!c || !c.onelink) { ol.error = 'Unknown OneLink case. Nothing to open.'; return; }
+    ol.ok = true;
+    ol.app = c.onelink.app;
+    ol.next = 'market://details?id=' + c.onelink.pkg;
+    var activation = function () {
+      return navigator.userActivation ? (navigator.userActivation.isActive ? 'active' : 'not active') : 'unknown';
+    };
+    var timer = 0;
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        DL.log('OneLink page hidden (an app opened on top)' + (timer ? ', store timer cancelled' : ''));
+        if (timer) { clearTimeout(timer); timer = 0; }
+      } else {
+        DL.log('OneLink page visible again');
+      }
+    });
+    window.addEventListener('load', function () {
+      DL.log('OneLink page ' + c.id + ' loaded, no tap (user activation ' + activation() + ')');
+      var frame = document.createElement('iframe');
+      frame.style.display = 'none';
+      frame.setAttribute('data-testid', 'dlr-onelink-frame');
+      document.body.appendChild(frame);
+      frame.src = ol.app;
+      DL.log('OneLink iframe src = ' + ol.app);
+      timer = setTimeout(function () {
+        timer = 0;
+        if (document.visibilityState !== 'visible') { DL.log('OneLink page not visible after 1 s, store not opened'); return; }
+        DL.log('OneLink page still visible after 1 s → location.href = ' + ol.next + ' (user activation ' + activation() + ')');
+        location.href = ol.next;
+      }, 1000);
+    });
+    return;
+  }
+
   var steps = parseInt(param('steps'), 10);
   var n = parseInt(param('n'), 10) || 1;
   var mode = param('mode') === 'meta' ? 'meta' : 'js';
@@ -62,7 +101,10 @@
 (function () {
   var s = window.__dlRedirect || { ok: false, error: 'The case catalog did not load.' };
   var status = document.querySelector('[data-testid="dlr-status"]');
-  if (s.ok) {
+  if (s.ok && s.onelink) {
+    status.textContent = 'OneLink page: trying the app, then the store in 1 s…';
+    document.querySelector('[data-testid="dlr-next"]').textContent = s.app + '\n' + s.next;
+  } else if (s.ok) {
     status.textContent = 'Redirect ' + s.step + ' of ' + s.steps + ' (' + (s.mode === 'meta' ? 'meta refresh' : 'JavaScript') + ')…';
     document.querySelector('[data-testid="dlr-next"]').textContent = s.next;
   } else {
