@@ -107,10 +107,10 @@
             <td><a class="tb-btn tb-btn--sm" href="../assets/media/testbed-sample.apk" data-dlfile="direct" data-testid="dl-file-direct">Direct</a>
               <a class="tb-btn tb-btn--sm" href="./deep-links-redirect.html?case=file-apk&amp;steps=1&amp;mode=js" data-dlfile="redirect" data-testid="dl-file-redirect">Redirect</a></td></tr>
           <tr><td><div>10. The same link with <code>target="_blank"</code></div></td>
-            <td class="dl-expect">Chrome: the file is in Downloads.<div class="dl-expect-app"><b>App WebView:</b> the popup closes, the browser downloads the file.</div></td>
+            <td class="dl-expect">Chrome: the harmful-file warning, then the file is in Downloads.<div class="dl-expect-app"><b>App WebView:</b> the popup closes, the browser downloads the file.</div></td>
             <td><a class="tb-btn tb-btn--sm" href="../assets/media/testbed-sample.apk" target="_blank" data-dlfile="blank" data-testid="dl-file-blank">New window</a></td></tr>
           <tr><td><div>11. 2 links with <code>download</code>: tap both</div></td>
-            <td class="dl-expect">Chrome: 2 files.<div class="dl-expect-app"><b>App WebView:</b> the browser downloads both.</div></td>
+            <td class="dl-expect">Chrome: the harmful-file warning for each file, then 2 files.<div class="dl-expect-app"><b>App WebView:</b> the browser downloads both.</div></td>
             <td><a class="tb-btn tb-btn--sm" href="../assets/media/testbed-sample.apk" download="testbed-sample-1.apk" data-dlfile="download-1" data-testid="dl-file-download-1">File 1</a>
               <a class="tb-btn tb-btn--sm" href="../assets/media/testbed-sample.apk" download="testbed-sample-2.apk" data-dlfile="download-2" data-testid="dl-file-download-2">File 2</a></td></tr>
           <tr><td><div>12. No tap: 6 s after the button, 2 × <code>a.click()</code> 2 s apart</div></td>
