@@ -75,8 +75,8 @@
             <td class="dl-expect">As case 1.<div class="dl-expect-app"><b>App WebView:</b> as case 1.</div></td>
             <td><button class="tb-btn tb-btn--sm" type="button" data-store="pay-blank-300" data-testid="dl-store-pay-blank-300">Open</button></td></tr>
           <tr><td><div>3. OneLink page, no tap: app scheme in an iframe, then <code>market://details</code> after 1 s if the page is still visible</div></td>
-            <td class="dl-expect">Chrome: the app opens; without the app, Google Play.
-              <div class="dl-expect-app"><b>App WebView:</b> the same. The failed app try must not take away the right to open the store without a tap.</div></td>
+            <td class="dl-expect">Chrome: Google Play opens after 1 s. Chrome can ignore the iframe app try without a tap, so an installed app may not open: write down what happened.
+              <div class="dl-expect-app"><b>App WebView:</b> the same as Chrome. The failed app try must not take away the right to open the store without a tap.</div></td>
             <td><a class="tb-btn tb-btn--sm" href="./deep-links-redirect.html?mode=onelink&amp;case=onelink-missing" data-testid="dl-store-onelink-missing">App missing</a>
               <a class="tb-btn tb-btn--sm" href="./deep-links-redirect.html?mode=onelink&amp;case=onelink-telegram" data-testid="dl-store-onelink-telegram">Telegram</a></td></tr>
           <tr><td><div>4, 5. <code>intent:</code> with a package and no fallback, unknown scheme</div></td>
@@ -103,7 +103,7 @@
         <thead><tr><th>Case</th><th>Expected</th><th></th></tr></thead>
         <tbody>
           <tr><td><div>9. Link to an .apk file: direct, and through a redirect page</div><div class="dl-url">../assets/media/testbed-sample.apk</div></td>
-            <td class="dl-expect">Chrome: the file is in Downloads.<div class="dl-expect-app"><b>App WebView:</b> the browser (Chrome Downloads) downloads the file.</div></td>
+            <td class="dl-expect">Chrome: a warning that this type of file can harm the device, then the file is in Downloads.<div class="dl-expect-app"><b>App WebView:</b> the browser (Chrome Downloads) downloads the file.</div></td>
             <td><a class="tb-btn tb-btn--sm" href="../assets/media/testbed-sample.apk" data-dlfile="direct" data-testid="dl-file-direct">Direct</a>
               <a class="tb-btn tb-btn--sm" href="./deep-links-redirect.html?case=file-apk&amp;steps=1&amp;mode=js" data-dlfile="redirect" data-testid="dl-file-redirect">Redirect</a></td></tr>
           <tr><td><div>10. The same link with <code>target="_blank"</code></div></td>
@@ -596,7 +596,11 @@ document.addEventListener('DOMContentLoaded', function () {
   /* ---------- downloads ---------- */
   try {
     q('dl-file-blob').href = URL.createObjectURL(new Blob(['case,made by\nblob,URL.createObjectURL\n'], { type: 'text/csv' }));
-  } catch (e) { DL.log('blob: URL not supported: ' + e.name); }
+  } catch (e) {
+    DL.log('blob: URL not supported: ' + e.name);
+    q('dl-file-blob').removeAttribute('download');
+    q('dl-file-blob').removeAttribute('href');
+  }
   var fileLinks = document.querySelectorAll('[data-dlfile]');
   for (var fl = 0; fl < fileLinks.length; fl++) {
     fileLinks[fl].addEventListener('click', function () {

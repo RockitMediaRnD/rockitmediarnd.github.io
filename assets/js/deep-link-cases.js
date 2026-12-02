@@ -129,7 +129,7 @@
     /* ---------- files ---------- */
     { id: 'file-apk', group: 'download', label: 'Small .apk file on this site (not a real package)',
       url: './../assets/media/testbed-sample.apk',
-      expect: 'Chrome downloads the file to Downloads.' },
+      expect: 'Chrome shows a harmful-file warning, then downloads the file to Downloads.' },
 
     /* ---------- OneLink pages: deep-links-redirect.html?mode=onelink&case=<id> ---------- */
     { id: 'onelink-missing', group: 'onelink', label: 'OneLink: app not installed',
